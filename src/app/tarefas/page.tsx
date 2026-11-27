@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import { abrirEmNovoSeparador } from "@/lib/abrirSeparador";
 
 type Tarefa = {
   id: number;
@@ -188,7 +189,16 @@ export default function TarefasPage() {
                 {t.descricao && <p className="text-sm text-[#6B6B76] mt-1">{t.descricao}</p>}
                 <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs text-[#6B6B76]">
                   {t.evento_label && (
-                    <Link href={`/pipeline/${t.pipeline_id}/editar`} className="text-brand-500 hover:underline">
+                    <Link
+                      href={`/pipeline/${t.pipeline_id}/editar`}
+                      title="Ctrl+clique abre num novo separador"
+                      onClick={(ev) => {
+                        if ((ev.ctrlKey || ev.metaKey || ev.shiftKey) && abrirEmNovoSeparador(`/pipeline/${t.pipeline_id}/editar`)) {
+                          ev.preventDefault();
+                        }
+                      }}
+                      className="text-brand-500 hover:underline"
+                    >
                       {t.evento_label}
                     </Link>
                   )}
