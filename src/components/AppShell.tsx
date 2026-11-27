@@ -24,7 +24,7 @@ function tituloDe(path: string): string {
   const item = menuItems.find((m) => path.startsWith(m.href));
   return item ? item.label : path;
 }
-
+ 
 function Icone({ nome }: { nome: string }) {
   const caminhos: Record<string, string[]> = {
     home: ["M3 11l9-8 9 8", "M5 10v10h14V10"],
