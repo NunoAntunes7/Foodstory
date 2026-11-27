@@ -9,13 +9,14 @@ import { menuItems } from "@/lib/mockData";
 const SEM_SHELL = ["/login", "/definir-password"];
 
 // Áreas já construídas. As restantes aparecem no menu como "em breve".
-const DISPONIVEIS = ["/pipeline", "/key-figures", "/tarefas"];
+const DISPONIVEIS = ["/calendario", "/pipeline", "/key-figures", "/tarefas"];
 
 type Separador = { id: number; src: string; path: string; titulo: string };
 
 function tituloDe(path: string): string {
   if (path === "/" || path === "") return "Início";
   if (path === "/pipeline") return "Pipeline";
+  if (path.startsWith("/calendario")) return "Calendário";
   if (path === "/pipeline/novo") return "Novo evento";
   const editar = path.match(/^\/pipeline\/(\d+)\/editar/);
   if (editar) return `Evento #${editar[1]}`;
@@ -24,10 +25,11 @@ function tituloDe(path: string): string {
   const item = menuItems.find((m) => path.startsWith(m.href));
   return item ? item.label : path;
 }
- 
+
 function Icone({ nome }: { nome: string }) {
   const caminhos: Record<string, string[]> = {
     home: ["M3 11l9-8 9 8", "M5 10v10h14V10"],
+    calendar: ["M4 6h16v14H4z", "M4 10h16", "M8 3v4", "M16 3v4"],
     pipeline: ["M3 4h18l-7 8v7l-4 2v-9z"],
     chart: ["M4 20V10", "M10 20V4", "M16 20v-7", "M22 20H2"],
     truck: ["M1 6h13v10H1z", "M14 10h4l3 3v3h-7", "M4 17a2 2 0 104 0a2 2 0 10-4 0", "M15 17a2 2 0 104 0a2 2 0 10-4 0"],
