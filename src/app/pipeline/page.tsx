@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import StatusBadge from "@/components/StatusBadge";
 import KpiCard from "@/components/KpiCard";
 import { supabase } from "@/lib/supabaseClient";
+import { abrirEmNovoSeparador } from "@/lib/abrirSeparador";
 import { statusProbabilidade, type Status } from "@/lib/mockData";
 
 const TODOS_STATUS: Status[] = ["Ganho", "Boa possibilidade", "Em análise", "Perdido"];
@@ -269,7 +270,12 @@ export default function PipelinePage() {
             {eventosFiltrados.map((e) => (
               <tr
                 key={e.id}
-                onClick={() => router.push(`/pipeline/${e.id}/editar`)}
+                title="Ctrl+clique abre num novo separador"
+                onClick={(ev) => {
+                  const caminho = `/pipeline/${e.id}/editar`;
+                  if ((ev.ctrlKey || ev.metaKey || ev.shiftKey) && abrirEmNovoSeparador(caminho)) return;
+                  router.push(caminho);
+                }}
                 className="border-b border-[#F1F0F7] last:border-0 cursor-pointer hover:bg-[#FAFAFC] transition-colors"
               >
                 <td className="px-4 py-3"><StatusBadge status={e.status} /></td>
