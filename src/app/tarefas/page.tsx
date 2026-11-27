@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
-import { abrirEmNovoSeparador } from "@/lib/abrirSeparador";
+import { abrirEmNovoSeparador } from "@/lib/tabs";
 
 type Tarefa = {
   id: number;
@@ -243,3 +243,4 @@ export default function TarefasPage() {
     </main>
   );
 }
+
