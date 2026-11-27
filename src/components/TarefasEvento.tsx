@@ -7,6 +7,7 @@ type Tarefa = {
   id: number;
   titulo: string;
   descricao: string | null;
+  prazo: string | null;
   estado: "Pendente" | "Concluída" | "Cancelada";
   responsavel_id: number;
   responsavel_nome: string;
@@ -26,6 +27,7 @@ export default function TarefasEvento({
   const [aCriar, setACriar] = useState(false);
   const [titulo, setTitulo] = useState("");
   const [nota, setNota] = useState("");
+  const [prazo, setPrazo] = useState("");
   const [responsavelId, setResponsavelId] = useState<string>("");
   const [erro, setErro] = useState("");
 
@@ -44,7 +46,7 @@ export default function TarefasEvento({
     const { data } = await supabase
       .from("tarefas")
       .select(
-        `id, titulo, descricao, estado,
+        `id, titulo, descricao, prazo, estado,
          responsavel:utilizadores!tarefas_responsavel_id_fkey(id, nome),
          criador:utilizadores!tarefas_criado_por_fkey(nome)`
       )
@@ -56,6 +58,7 @@ export default function TarefasEvento({
         id: t.id,
         titulo: t.titulo,
         descricao: t.descricao,
+        prazo: t.prazo ? String(t.prazo).slice(0, 10) : null,
         estado: t.estado,
         responsavel_id: t.responsavel?.id,
         responsavel_nome: t.responsavel?.nome ?? "—",
@@ -81,6 +84,7 @@ export default function TarefasEvento({
     const { error } = await supabase.from("tarefas").insert({
       titulo: titulo.trim(),
       descricao: nota.trim() || null,
+      prazo: prazo || null,
       pipeline_id: pipelineId,
       responsavel_id: Number(responsavelId),
       criado_por: meuUtilizadorId,
@@ -93,6 +97,7 @@ export default function TarefasEvento({
     }
     setTitulo("");
     setNota("");
+    setPrazo("");
     setResponsavelId("");
     setACriar(false);
     carregar();
@@ -105,6 +110,12 @@ export default function TarefasEvento({
       .update({ estado: "Concluída", concluido_em: new Date().toISOString(), concluido_por: meuUtilizadorId })
       .eq("id", id);
     setTarefas((prev) => prev.map((t) => (t.id === id ? { ...t, estado: "Concluída" } : t)));
+  }
+
+  async function alterarPrazo(id: number, novo: string) {
+    if (!supabase) return;
+    await supabase.from("tarefas").update({ prazo: novo || null }).eq("id", id);
+    setTarefas((prev) => prev.map((t) => (t.id === id ? { ...t, prazo: novo || null } : t)));
   }
 
   async function reatribuir(id: number, novoId: number) {
@@ -152,6 +163,16 @@ export default function TarefasEvento({
               <option key={u.id} value={u.id}>{u.nome}</option>
             ))}
           </select>
+          <label className="flex items-center gap-2 text-xs text-[#6B6B76]">
+            Prazo
+            <input
+              type="date"
+              className="h-10 rounded-lg border border-[#E7E6F0] px-3 text-sm text-[#17171F]"
+              value={prazo}
+              onChange={(e) => setPrazo(e.target.value)}
+            />
+            <span>(aparece no calendário nesse dia)</span>
+          </label>
           {erro && <p className="text-xs text-status-perdido">{erro}</p>}
           <button type="submit" className="h-9 rounded-lg bg-brand-500 text-white text-xs font-medium px-4 hover:bg-brand-600 transition-colors">
             Criar tarefa
@@ -169,7 +190,7 @@ export default function TarefasEvento({
               <div>
                 <p className="text-sm font-medium">{t.titulo}</p>
                 {t.descricao && <p className="text-xs text-[#6B6B76] mt-0.5">{t.descricao}</p>}
-                <p className="text-xs text-[#6B6B76] mt-1">Enviado por {t.criado_por_nome} · Para {t.responsavel_nome}</p>
+                <p className="text-xs text-[#6B6B76] mt-1">Enviado por {t.criado_por_nome} · Para {t.responsavel_nome}{t.prazo ? ` · Prazo ${t.prazo.split('-').reverse().join('/')}` : ''}</p>
               </div>
               <span
                 className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${
@@ -187,6 +208,13 @@ export default function TarefasEvento({
                 >
                   Concluir
                 </button>
+                <input
+                  type="date"
+                  value={t.prazo ?? ""}
+                  onChange={(e) => alterarPrazo(t.id, e.target.value)}
+                  title="Prazo"
+                  className="h-7 rounded-lg border border-[#E7E6F0] px-2 text-xs"
+                />
                 <select
                   value={t.responsavel_id}
                   onChange={(e) => reatribuir(t.id, Number(e.target.value))}
