@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import StatusBadge from "@/components/StatusBadge";
 import KpiCard from "@/components/KpiCard";
 import { supabase } from "@/lib/supabaseClient";
-import { abrirEmNovoSeparador } from "@/lib/abrirSeparador";
+import { abrirEmNovoSeparador } from "@/lib/tabs";
 import { statusProbabilidade, type Status } from "@/lib/mockData";
 
 const TODOS_STATUS: Status[] = ["Ganho", "Boa possibilidade", "Em análise", "Perdido"];
