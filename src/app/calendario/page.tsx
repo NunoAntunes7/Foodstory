@@ -1,0 +1,379 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabaseClient";
+import { abrirEmNovoSeparador } from "@/lib/tabs";
+
+type Status = "Ganho" | "Boa possibilidade" | "Em análise";
+
+type Item = {
+  chave: string;
+  tipo: "evento" | "tarefa";
+  dia: string; // YYYY-MM-DD
+  titulo: string;
+  detalhe: string;
+  pessoas: string[];
+  status?: Status;
+  link?: string;
+  concluida?: boolean;
+};
+
+const MESES = [
+  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
+];
+const DIAS_SEMANA = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+
+const COR_STATUS: Record<Status, string> = {
+  "Ganho": "bg-green-100 text-green-800",
+  "Boa possibilidade": "bg-orange-100 text-orange-800",
+  "Em análise": "bg-blue-100 text-blue-800"
+};
+const COR_TAREFA = "bg-[#EDEDF4] text-[#4A4A55]";
+const STATUS_EVENTO: Status[] = ["Ganho", "Boa possibilidade", "Em análise"];
+
+function chaveDia(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function corDe(i: Item) {
+  if (i.tipo === "tarefa") return COR_TAREFA;
+  return COR_STATUS[i.status as Status];
+}
+
+function simbolo(i: Item) {
+  return i.tipo === "tarefa" ? "○" : "●";
+}
+
+export default function CalendarioPage() {
+  const router = useRouter();
+  const hoje = new Date();
+  const [ano, setAno] = useState(hoje.getFullYear());
+  const [mes, setMes] = useState(hoje.getMonth()); // 0-11
+  const [carregado, setCarregado] = useState(false);
+  const [erro, setErro] = useState("");
+  const [itens, setItens] = useState<Item[]>([]);
+  const [diaSel, setDiaSel] = useState<string>(chaveDia(hoje));
+  const [statusAtivos, setStatusAtivos] = useState<Status[]>(["Ganho", "Boa possibilidade"]);
+  const [mostrarEventos, setMostrarEventos] = useState(true);
+  const [mostrarTarefas, setMostrarTarefas] = useState(true);
+  const [pessoa, setPessoa] = useState("Todos");
+
+  // Grelha de 6 semanas começando à segunda-feira.
+  const dias = useMemo(() => {
+    const primeiro = new Date(ano, mes, 1);
+    const desvio = (primeiro.getDay() + 6) % 7;
+    const inicio = new Date(ano, mes, 1 - desvio);
+    return Array.from({ length: 42 }, (_, i) => new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + i));
+  }, [ano, mes]);
+
+  useEffect(() => {
+    async function carregar() {
+      if (!supabase) {
+        setErro("Supabase não está configurado (falta NEXT_PUBLIC_SUPABASE_URL / ANON_KEY).");
+        setCarregado(true);
+        return;
+      }
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!sessionData.session) {
+        router.push("/login");
+        return;
+      }
+
+      const inicio = chaveDia(dias[0]);
+      const fimDate = dias[dias.length - 1];
+      const depois = chaveDia(new Date(fimDate.getFullYear(), fimDate.getMonth(), fimDate.getDate() + 1));
+
+      // Eventos do Pipeline (sem Perdidos), paginados para nunca perder linhas em silêncio.
+      const eventos: any[] = [];
+      const TAMANHO_PAGINA = 1000;
+      for (let pagina = 0; ; pagina++) {
+        const desde = pagina * TAMANHO_PAGINA;
+        const { data: lote, error } = await supabase
+          .from("pipeline")
+          .select(
+            `id, data, status, n_pax, tipo_servico, espaco,
+             cliente_final:clientes!pipeline_cliente_final_id_fkey(nome),
+             pipeline_comerciais(utilizadores(nome))`
+          )
+          .neq("status", "Perdido")
+          .gte("data", inicio)
+          .lt("data", depois)
+          .order("data", { ascending: true })
+          .range(desde, desde + TAMANHO_PAGINA - 1);
+        if (error) {
+          setErro(error.message);
+          setCarregado(true);
+          return;
+        }
+        eventos.push(...(lote ?? []));
+        if (!lote || lote.length < TAMANHO_PAGINA) break;
+      }
+
+      // Tarefas com prazo no período.
+      const { data: tarefas, error: erroTarefas } = await supabase
+        .from("tarefas")
+        .select(
+          `id, titulo, prazo, estado, pipeline_id,
+           responsavel:utilizadores!tarefas_responsavel_id_fkey(nome)`
+        )
+        .neq("estado", "Cancelada")
+        .gte("prazo", inicio)
+        .lt("prazo", depois);
+      if (erroTarefas) {
+        setErro(erroTarefas.message);
+        setCarregado(true);
+        return;
+      }
+
+      const lista: Item[] = [];
+      for (const e of eventos) {
+        const comerciais: string[] = (e.pipeline_comerciais ?? [])
+          .map((pc: any) => pc.utilizadores?.nome)
+          .filter(Boolean);
+        lista.push({
+          chave: `e${e.id}`,
+          tipo: "evento",
+          dia: String(e.data).slice(0, 10),
+          titulo: e.cliente_final?.nome ?? "—",
+          detalhe: [e.tipo_servico, e.espaco, e.n_pax ? `${e.n_pax} pax` : null].filter(Boolean).join(" · "),
+          pessoas: comerciais,
+          status: e.status,
+          link: `/pipeline/${e.id}/editar`
+        });
+      }
+      for (const t of tarefas ?? []) {
+        const resp = (t as any).responsavel?.nome;
+        lista.push({
+          chave: `t${t.id}`,
+          tipo: "tarefa",
+          dia: String(t.prazo).slice(0, 10),
+          titulo: t.titulo,
+          detalhe: resp ? `Para ${resp}` : "",
+          pessoas: resp ? [resp] : [],
+          link: t.pipeline_id ? `/pipeline/${t.pipeline_id}/editar` : undefined,
+          concluida: t.estado === "Concluída"
+        });
+      }
+      setItens(lista);
+      setCarregado(true);
+    }
+    setCarregado(false);
+    setErro("");
+    carregar();
+  }, [router, dias]);
+
+  const pessoasDisponiveis = useMemo(
+    () => ["Todos", ...Array.from(new Set(itens.flatMap((i) => i.pessoas))).sort()],
+    [itens]
+  );
+
+  const visiveis = useMemo(
+    () =>
+      itens.filter((i) => {
+        if (i.tipo === "evento" && (!mostrarEventos || !statusAtivos.includes(i.status as Status))) return false;
+        if (i.tipo === "tarefa" && !mostrarTarefas) return false;
+        if (pessoa !== "Todos" && !i.pessoas.includes(pessoa)) return false;
+        return true;
+      }),
+    [itens, mostrarEventos, mostrarTarefas, statusAtivos, pessoa]
+  );
+
+  const porDia = useMemo(() => {
+    const mapa: Record<string, Item[]> = {};
+    for (const i of visiveis) (mapa[i.dia] ??= []).push(i);
+    return mapa;
+  }, [visiveis]);
+
+  const doMes = visiveis.filter((i) => Number(i.dia.slice(5, 7)) === mes + 1 && Number(i.dia.slice(0, 4)) === ano);
+  const nEventos = doMes.filter((i) => i.tipo === "evento").length;
+  const nTarefas = doMes.filter((i) => i.tipo === "tarefa" && !i.concluida).length;
+
+  function mudarMes(delta: number) {
+    const novo = new Date(ano, mes + delta, 1);
+    setAno(novo.getFullYear());
+    setMes(novo.getMonth());
+  }
+
+  function irParaHoje() {
+    const h = new Date();
+    setAno(h.getFullYear());
+    setMes(h.getMonth());
+    setDiaSel(chaveDia(h));
+  }
+
+  function abrir(link: string, ev: React.MouseEvent) {
+    // Por defeito abre num novo separador, para manter o calendário aberto.
+    if (ev.altKey || !abrirEmNovoSeparador(link)) router.push(link);
+  }
+
+  function alternarStatus(s: Status) {
+    setStatusAtivos((atuais) => (atuais.includes(s) ? atuais.filter((x) => x !== s) : [...atuais, s]));
+  }
+
+  const hojeChave = chaveDia(hoje);
+  const itensDia = porDia[diaSel] ?? [];
+
+  return (
+    <main className="max-w-6xl mx-auto px-4 py-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h1 className="text-2xl font-medium">Calendário</h1>
+          <p className="text-sm text-[#6B6B76]">Eventos e tarefas por dia.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button onClick={() => mudarMes(-1)} className="h-9 w-9 rounded-lg border border-[#E7E6F0] bg-white hover:border-brand-400" aria-label="Mês anterior">
+            ←
+          </button>
+          <div className="w-40 text-center font-medium">
+            {MESES[mes]} {ano}
+          </div>
+          <button onClick={() => mudarMes(1)} className="h-9 w-9 rounded-lg border border-[#E7E6F0] bg-white hover:border-brand-400" aria-label="Mês seguinte">
+            →
+          </button>
+          <button onClick={irParaHoje} className="h-9 px-3 rounded-lg border border-[#E7E6F0] bg-white text-sm hover:border-brand-400">
+            Hoje
+          </button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 mb-4 text-sm">
+        <button
+          onClick={() => setMostrarEventos((v) => !v)}
+          className={`h-8 px-3 rounded-full border ${mostrarEventos ? "bg-white border-brand-400" : "bg-transparent border-[#E7E6F0] text-[#A3A3AE]"}`}
+        >
+          ● Eventos
+        </button>
+        {STATUS_EVENTO.map((s) => (
+          <button
+            key={s}
+            onClick={() => alternarStatus(s)}
+            disabled={!mostrarEventos}
+            className={`h-8 px-3 rounded-full ${statusAtivos.includes(s) && mostrarEventos ? COR_STATUS[s] : "bg-transparent border border-[#E7E6F0] text-[#A3A3AE]"}`}
+          >
+            {s}
+          </button>
+        ))}
+        <button
+          onClick={() => setMostrarTarefas((v) => !v)}
+          className={`h-8 px-3 rounded-full border ${mostrarTarefas ? "bg-white border-brand-400" : "bg-transparent border-[#E7E6F0] text-[#A3A3AE]"}`}
+        >
+          ○ Tarefas
+        </button>
+        <span className="h-8 px-3 rounded-full border border-dashed border-[#E7E6F0] text-[#A3A3AE] flex items-center" title="Por definir">
+          ◇ Provas de menu · em breve
+        </span>
+        <span className="h-8 px-3 rounded-full border border-dashed border-[#E7E6F0] text-[#A3A3AE] flex items-center" title="Por definir">
+          ▨ Propostas · em breve
+        </span>
+        <select
+          value={pessoa}
+          onChange={(e) => setPessoa(e.target.value)}
+          className="h-8 rounded-lg border border-[#E7E6F0] bg-white px-2 ml-auto"
+          aria-label="Pessoa"
+        >
+          {pessoasDisponiveis.map((p) => (
+            <option key={p} value={p}>
+              {p === "Todos" ? "Toda a equipa" : p}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {erro && <p className="text-sm text-red-600 mb-3">{erro}</p>}
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
+        <div className="rounded-xl bg-white border border-[#E7E6F0] p-3">
+          <p className="text-xs text-[#6B6B76]">Eventos este mês</p>
+          <p className="text-xl font-medium">{nEventos}</p>
+        </div>
+        <div className="rounded-xl bg-white border border-[#E7E6F0] p-3">
+          <p className="text-xs text-[#6B6B76]">Tarefas pendentes</p>
+          <p className="text-xl font-medium">{nTarefas}</p>
+        </div>
+        <div className="rounded-xl bg-white border border-[#E7E6F0] p-3 col-span-2 sm:col-span-1">
+          <p className="text-xs text-[#6B6B76]">Estado</p>
+          <p className="text-sm mt-1">{carregado ? "Atualizado" : "A carregar…"}</p>
+        </div>
+      </div>
+
+      <div className="grid lg:grid-cols-[1fr_300px] gap-4">
+        <div className="rounded-xl bg-white border border-[#E7E6F0] overflow-hidden">
+          <div className="grid grid-cols-7 border-b border-[#E7E6F0] bg-[#FAFAFC]">
+            {DIAS_SEMANA.map((d) => (
+              <div key={d} className="px-2 py-2 text-xs text-[#6B6B76] uppercase">
+                {d}
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7">
+            {dias.map((d) => {
+              const k = chaveDia(d);
+              const doDia = porDia[k] ?? [];
+              const foraDoMes = d.getMonth() !== mes;
+              const selecionado = k === diaSel;
+              return (
+                <button
+                  key={k}
+                  onClick={() => setDiaSel(k)}
+                  className={`min-h-[92px] border-b border-r border-[#F1F0F7] p-1.5 text-left align-top transition-colors hover:bg-[#FAFAFC] ${
+                    selecionado ? "bg-brand-50" : ""
+                  } ${foraDoMes ? "opacity-50" : ""}`}
+                >
+                  <span
+                    className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs ${
+                      k === hojeChave ? "bg-brand-500 text-white" : "text-[#4A4A55]"
+                    }`}
+                  >
+                    {d.getDate()}
+                  </span>
+                  <div className="mt-1 space-y-0.5">
+                    {doDia.slice(0, 3).map((i) => (
+                      <div
+                        key={i.chave}
+                        className={`truncate rounded px-1 text-[11px] leading-5 ${corDe(i)} ${i.concluida ? "line-through opacity-60" : ""}`}
+                      >
+                        {simbolo(i)} {i.titulo}
+                      </div>
+                    ))}
+                    {doDia.length > 3 && <div className="text-[11px] text-[#6B6B76] px-1">+{doDia.length - 3}</div>}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <aside className="rounded-xl bg-white border border-[#E7E6F0] p-4 h-fit">
+          <p className="text-sm font-medium mb-3">
+            {new Date(`${diaSel}T12:00:00`).toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" })}
+          </p>
+          {itensDia.length === 0 ? (
+            <p className="text-sm text-[#6B6B76]">Sem registos neste dia.</p>
+          ) : (
+            <ul className="space-y-2">
+              {itensDia.map((i) => (
+                <li key={i.chave}>
+                  <button
+                    disabled={!i.link}
+                    onClick={(ev) => i.link && abrir(i.link, ev)}
+                    title={i.link ? "Abre num novo separador" : undefined}
+                    className={`w-full rounded-lg p-2 text-left text-sm ${corDe(i)} ${i.link ? "hover:opacity-80" : "cursor-default"} ${i.concluida ? "line-through opacity-60" : ""}`}
+                  >
+                    <p className="font-medium">
+                      {simbolo(i)} {i.titulo}
+                    </p>
+                    {i.tipo === "evento" && <p className="text-xs">{i.status}</p>}
+                    {i.detalhe && <p className="text-xs opacity-80">{i.detalhe}</p>}
+                    {i.tipo === "evento" && i.pessoas.length > 0 && <p className="text-xs opacity-80">{i.pessoas.join(" / ")}</p>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
+      </div>
+    </main>
+  );
+}
