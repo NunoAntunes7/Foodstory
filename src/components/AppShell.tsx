@@ -266,6 +266,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               <button
                 onClick={(e) => {
                   e.stopPropagation();
+                  abrir(s.path, true);
+                }}
+                className="h-6 w-6 rounded text-[#6B6B76] hover:bg-[#E7E6F0] leading-none text-xs"
+                title="Duplicar separador"
+                aria-label={`Duplicar ${s.titulo}`}
+              >
+                ⧉
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
                   fechar(s.id);
                 }}
                 className="h-6 w-6 rounded text-[#6B6B76] hover:bg-[#E7E6F0] leading-none"
