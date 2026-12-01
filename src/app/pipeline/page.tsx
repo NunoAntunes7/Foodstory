@@ -10,7 +10,7 @@ import { abrirEmNovoSeparador } from "@/lib/tabs";
 import { statusProbabilidade, type Status } from "@/lib/mockData";
 
 const TODOS_STATUS: Status[] = ["Ganho", "Boa possibilidade", "Em análise", "Perdido"];
-const COLUNAS_OPCIONAIS = ["N Evento", "F&B"] as const;
+const COR_EMPRESA: Record<string, string> = { Vandelli: "#E2EFDA", Regium: "#FFE699" };
 
 type PipelineEvento = {
   id: number;
@@ -20,6 +20,9 @@ type PipelineEvento = {
   cliente_direto: string;
   cliente_final: string;
   segmento: string;
+  empresa: string;
+  cat_espaco: string;
+  fb: number;
   espaco: string;
   tipo_servico: string;
   comercial: string;
@@ -49,7 +52,8 @@ export default function PipelinePage() {
   const [mes, setMes] = useState(mesesDisponiveis.includes(mesAtualStr) ? mesAtualStr : mesesDisponiveis[0]);
   const [statusAtivos, setStatusAtivos] = useState<Status[]>(["Ganho", "Boa possibilidade", "Em análise"]);
   const [comercial, setComercial] = useState("Todos");
-  const [colunasExtra, setColunasExtra] = useState<string[]>([]);
+  const [empresa, setEmpresa] = useState("Todas");
+  const [catEspaco, setCatEspaco] = useState("Todas");
 
   useEffect(() => {
     async function load() {
@@ -88,7 +92,8 @@ export default function PipelinePage() {
         const { data: lote, error } = await supabase
           .from("pipeline")
           .select(
-            `id, n_evento, n_evento_legado, status, data, n_pax, proveito, fatura, tipo_servico, espaco, operacao,
+            `id, n_evento, n_evento_legado, status, data, n_pax, proveito, fatura, fb, empresa, tipo_servico, espaco, operacao,
+             categorias_espaco(nome),
              cliente_direto:clientes!pipeline_cliente_direto_id_fkey(nome),
              cliente_final:clientes!pipeline_cliente_final_id_fkey(nome),
              segmentos(nome),
@@ -96,7 +101,8 @@ export default function PipelinePage() {
           )
           .gte("data", inicio)
           .lt("data", proximoMes)
-          .order("data", { ascending: false })
+          .order("data", { ascending: true })
+          .order("id", { ascending: true })
           .range(desde, desde + TAMANHO_PAGINA - 1);
 
         if (error) {
@@ -116,6 +122,9 @@ export default function PipelinePage() {
         cliente_direto: r.cliente_direto?.nome ?? "—",
         cliente_final: r.cliente_final?.nome ?? "—",
         segmento: r.segmentos?.nome ?? "—",
+        empresa: r.empresa ?? "—",
+        cat_espaco: r.categorias_espaco?.nome ?? "—",
+        fb: Number(r.fb ?? 0),
         espaco: r.espaco ?? "—",
         tipo_servico: r.tipo_servico ?? "—",
         comercial: (r.pipeline_comerciais ?? []).map((pc: any) => pc.utilizadores?.nome).filter(Boolean).join(" / ") || "—",
@@ -129,6 +138,8 @@ export default function PipelinePage() {
       setCarregado(true);
     }
     setCarregado(false);
+    setEmpresa("Todas");
+    setCatEspaco("Todas");
     setComercial("Todos"); // o filtro de comercial é por mês; ao mudar de mês, repõe para não esconder dados sem se perceber porquê
     load();
   }, [router, mes]);
@@ -138,14 +149,25 @@ export default function PipelinePage() {
     [eventos]
   );
 
+  const empresas = useMemo(
+    () => ["Todas", ...Array.from(new Set(eventos.map((e) => e.empresa))).filter((c) => c !== "—").sort()],
+    [eventos]
+  );
+  const catsEspaco = useMemo(
+    () => ["Todas", ...Array.from(new Set(eventos.map((e) => e.cat_espaco))).filter((c) => c !== "—").sort()],
+    [eventos]
+  );
+
   const eventosFiltrados = useMemo(() => {
     // O mês já foi filtrado no servidor (ver query acima); aqui só falta status e comercial.
     return eventos.filter((e) => {
       if (!statusAtivos.includes(e.status)) return false;
+      if (empresa !== "Todas" && e.empresa !== empresa) return false;
+      if (catEspaco !== "Todas" && e.cat_espaco !== catEspaco) return false;
       if (comercial !== "Todos" && !e.comercial.split(" / ").includes(comercial)) return false;
       return true;
     });
-  }, [eventos, statusAtivos, comercial]);
+  }, [eventos, statusAtivos, comercial, empresa, catEspaco]);
 
   const kpis = useMemo(() => {
     const totais = { total: 0, ponderado: 0, ganho: 0, boa: 0, analise: 0 };
@@ -163,13 +185,9 @@ export default function PipelinePage() {
     setStatusAtivos((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));
   }
 
-  function toggleColuna(c: string) {
-    setColunasExtra((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
-  }
-
   if (!carregado) {
     return (
-      <main className="max-w-6xl mx-auto px-4 py-8">
+      <main className="max-w-[1600px] mx-auto px-4 py-8">
         <p className="text-sm text-[#6B6B76]">A carregar…</p>
       </main>
     );
@@ -177,14 +195,14 @@ export default function PipelinePage() {
 
   if (erro) {
     return (
-      <main className="max-w-6xl mx-auto px-4 py-8">
+      <main className="max-w-[1600px] mx-auto px-4 py-8">
         <p className="text-sm text-status-perdido">Erro a carregar o Pipeline: {erro}</p>
       </main>
     );
   }
 
   return (
-    <main className="max-w-6xl mx-auto px-4 py-8">
+    <main className="max-w-[1600px] mx-auto px-4 py-8">
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <div>
           <Link href="/" className="text-xs text-[#6B6B76] hover:underline">← Início</Link>
@@ -217,6 +235,18 @@ export default function PipelinePage() {
           ))}
         </select>
 
+        <select value={empresa} onChange={(e) => setEmpresa(e.target.value)} className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm">
+          {empresas.map((c) => (
+            <option key={c} value={c}>{c === "Todas" ? "Empresa: Todas" : c}</option>
+          ))}
+        </select>
+
+        <select value={catEspaco} onChange={(e) => setCatEspaco(e.target.value)} className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm">
+          {catsEspaco.map((c) => (
+            <option key={c} value={c}>{c === "Todas" ? "Cat Espaço: Todas" : c}</option>
+          ))}
+        </select>
+
         <div className="flex items-center gap-1 ml-1">
           {TODOS_STATUS.map((s) => (
             <button
@@ -231,39 +261,27 @@ export default function PipelinePage() {
           ))}
         </div>
 
-        <div className="flex items-center gap-1 ml-auto">
-          <span className="text-xs text-[#6B6B76]">+ colunas:</span>
-          {COLUNAS_OPCIONAIS.map((c) => (
-            <button
-              key={c}
-              onClick={() => toggleColuna(c)}
-              className={`h-8 rounded-lg border px-2 text-xs transition-colors ${
-                colunasExtra.includes(c) ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"
-              }`}
-            >
-              {c}
-            </button>
-          ))}
-        </div>
       </div>
 
       <div className="rounded-xl border border-[#E7E6F0] bg-white overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-[#6B6B76] border-b border-[#E7E6F0]">
+              <th className="px-4 py-3 font-medium">N Evento</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Data</th>
               <th className="px-4 py-3 font-medium">Cliente direto</th>
               <th className="px-4 py-3 font-medium">Cliente final</th>
+              <th className="px-4 py-3 font-medium">Empresa</th>
               <th className="px-4 py-3 font-medium">Segmento</th>
+              <th className="px-4 py-3 font-medium">Cat Espaço</th>
               <th className="px-4 py-3 font-medium">Espaço</th>
               <th className="px-4 py-3 font-medium">Tipo serviço</th>
               <th className="px-4 py-3 font-medium">Comercial</th>
               <th className="px-4 py-3 font-medium">Operação</th>
               <th className="px-4 py-3 font-medium">N Pax</th>
               <th className="px-4 py-3 font-medium">Proveito</th>
-              {colunasExtra.includes("N Evento") && <th className="px-4 py-3 font-medium">N Evento</th>}
-              {colunasExtra.includes("F&B") && <th className="px-4 py-3 font-medium">F&amp;B</th>}
+              <th className="px-4 py-3 font-medium">F&amp;B</th>
             </tr>
           </thead>
           <tbody>
@@ -276,26 +294,29 @@ export default function PipelinePage() {
                   if ((ev.ctrlKey || ev.metaKey || ev.shiftKey) && abrirEmNovoSeparador(caminho)) return;
                   router.push(caminho);
                 }}
-                className="border-b border-[#F1F0F7] last:border-0 cursor-pointer hover:bg-[#FAFAFC] transition-colors"
+                style={COR_EMPRESA[e.empresa] ? { backgroundColor: COR_EMPRESA[e.empresa] } : undefined}
+                className="border-b border-[#F1F0F7] last:border-0 cursor-pointer hover:brightness-95 transition"
               >
+                <td className="px-4 py-3 text-[#6B6B76]">{e.n_evento ?? "—"}</td>
                 <td className="px-4 py-3"><StatusBadge status={e.status} /></td>
                 <td className="px-4 py-3 text-[#6B6B76]">{new Date(e.data).toLocaleDateString("pt-PT")}</td>
                 <td className="px-4 py-3">{e.cliente_direto}</td>
                 <td className="px-4 py-3 text-[#6B6B76]">{e.cliente_final}</td>
+                <td className="px-4 py-3 text-[#6B6B76]">{e.empresa}</td>
                 <td className="px-4 py-3 text-[#6B6B76]">{e.segmento}</td>
+                <td className="px-4 py-3 text-[#6B6B76]">{e.cat_espaco}</td>
                 <td className="px-4 py-3 text-[#6B6B76]">{e.espaco}</td>
                 <td className="px-4 py-3 text-[#6B6B76]">{e.tipo_servico}</td>
                 <td className="px-4 py-3 text-[#6B6B76]">{e.comercial}</td>
                 <td className="px-4 py-3 text-[#6B6B76]">{e.operacao}</td>
                 <td className="px-4 py-3 text-[#6B6B76]">{e.n_pax}</td>
                 <td className="px-4 py-3 font-medium">{formatEUR(e.proveito)}</td>
-                {colunasExtra.includes("N Evento") && <td className="px-4 py-3 text-[#6B6B76]">{e.n_evento}</td>}
-                {colunasExtra.includes("F&B") && <td className="px-4 py-3 text-[#6B6B76]">{formatEUR(e.proveito)}</td>}
+                <td className="px-4 py-3 text-[#6B6B76]">{formatEUR(e.fb)}</td>
               </tr>
             ))}
             {eventosFiltrados.length === 0 && (
               <tr>
-                <td colSpan={11} className="px-4 py-8 text-center text-[#6B6B76]">
+                <td colSpan={14} className="px-4 py-8 text-center text-[#6B6B76]">
                   Sem eventos para os filtros escolhidos.
                 </td>
               </tr>
