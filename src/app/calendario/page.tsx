@@ -31,6 +31,7 @@ const COR_STATUS: Record<Status, string> = {
   "Em análise": "bg-blue-100 text-blue-800"
 };
 const COR_TAREFA = "bg-[#EDEDF4] text-[#4A4A55]";
+const GRUPOS = ["Operações", "Comercial", "Financeira", "Direção"];
 const STATUS_EVENTO: Status[] = ["Ganho", "Boa possibilidade", "Em análise"];
 
 function chaveDia(d: Date) {
@@ -59,6 +60,17 @@ export default function CalendarioPage() {
   const [mostrarEventos, setMostrarEventos] = useState(true);
   const [mostrarTarefas, setMostrarTarefas] = useState(true);
   const [pessoa, setPessoa] = useState("Todos");
+  const [grupo, setGrupo] = useState("Todos");
+  const [utilizadores, setUtilizadores] = useState<{ nome: string; grupo: string | null }[]>([]);
+
+  useEffect(() => {
+    async function carregarUtilizadores() {
+      if (!supabase) return;
+      const { data } = await supabase.from("utilizadores").select("nome, grupo").order("nome");
+      setUtilizadores((data as any) ?? []);
+    }
+    carregarUtilizadores();
+  }, []);
 
   // Grelha de 6 semanas começando à segunda-feira.
   const dias = useMemo(() => {
@@ -164,9 +176,18 @@ export default function CalendarioPage() {
     carregar();
   }, [router, dias]);
 
+  const noGrupo = (g: string) => (u: { grupo: string | null }) =>
+    g === "Todos" ? true : g === "Sem grupo" ? !u.grupo : u.grupo === g;
+
+  // Pessoas do grupo escolhido (ou todas).
   const pessoasDisponiveis = useMemo(
-    () => ["Todos", ...Array.from(new Set(itens.flatMap((i) => i.pessoas))).sort()],
-    [itens]
+    () => ["Todos", ...utilizadores.filter(noGrupo(grupo)).map((u) => u.nome)],
+    [utilizadores, grupo]
+  );
+
+  const nomesDoGrupo = useMemo(
+    () => new Set(utilizadores.filter(noGrupo(grupo)).map((u) => u.nome)),
+    [utilizadores, grupo]
   );
 
   const visiveis = useMemo(
@@ -174,10 +195,11 @@ export default function CalendarioPage() {
       itens.filter((i) => {
         if (i.tipo === "evento" && (!mostrarEventos || !statusAtivos.includes(i.status as Status))) return false;
         if (i.tipo === "tarefa" && !mostrarTarefas) return false;
+        if (grupo !== "Todos" && !i.pessoas.some((p) => nomesDoGrupo.has(p))) return false;
         if (pessoa !== "Todos" && !i.pessoas.includes(pessoa)) return false;
         return true;
       }),
-    [itens, mostrarEventos, mostrarTarefas, statusAtivos, pessoa]
+    [itens, mostrarEventos, mostrarTarefas, statusAtivos, pessoa, grupo, nomesDoGrupo]
   );
 
   const porDia = useMemo(() => {
@@ -268,9 +290,24 @@ export default function CalendarioPage() {
           ▨ Propostas · em breve
         </span>
         <select
+          value={grupo}
+          onChange={(e) => {
+            setGrupo(e.target.value);
+            setPessoa("Todos");
+          }}
+          className="h-8 rounded-lg border border-[#E7E6F0] bg-white px-2 ml-auto"
+          aria-label="Grupo"
+        >
+          <option value="Todos">Todos os grupos</option>
+          {GRUPOS.map((g) => (
+            <option key={g} value={g}>{g}</option>
+          ))}
+          <option value="Sem grupo">Sem grupo</option>
+        </select>
+        <select
           value={pessoa}
           onChange={(e) => setPessoa(e.target.value)}
-          className="h-8 rounded-lg border border-[#E7E6F0] bg-white px-2 ml-auto"
+          className="h-8 rounded-lg border border-[#E7E6F0] bg-white px-2"
           aria-label="Pessoa"
         >
           {pessoasDisponiveis.map((p) => (
