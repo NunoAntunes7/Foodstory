@@ -10,3 +10,28 @@ body {
   background: var(--page-bg);
   color: #17171F;
 }
+
+/* Impressão da Comunicação de Serviço (PDF) */
+@media print {
+  @page {
+    size: A4;
+    margin: 24mm 15mm 18mm 15mm;
+  }
+  body {
+    background: #fff !important;
+  }
+  .cs-print-header {
+    position: fixed;
+    top: -20mm;
+    right: 0;
+  }
+  .cs-print-footer {
+    position: fixed;
+    bottom: -13mm;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 9px;
+    color: #9a9aa5;
+  }
+}
