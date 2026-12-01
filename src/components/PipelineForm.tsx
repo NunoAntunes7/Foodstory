@@ -141,20 +141,20 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
         supabase.from("categorias_espaco").select("id, nome").eq("ativo", true).order("nome"),
         supabase.from("utilizadores").select("id, nome").order("nome"),
         supabase.from("clientes").select("nome").order("nome").limit(3000),
-        supabase.from("pipeline").select("espaco").not("espaco", "is", null).limit(3000),
-        supabase.from("sources").select("nome").order("nome"),
-        supabase.from("pipeline").select("tipo_servico").not("tipo_servico", "is", null).limit(3000),
-        supabase.from("pipeline").select("operacao").not("operacao", "is", null).limit(3000),
+        supabase.from("opcoes_selecao").select("nome").eq("campo", "espaco").eq("ativo", true).order("nome").limit(5000),
+        supabase.from("sources").select("nome").eq("ativo", true).order("nome"),
+        supabase.from("opcoes_selecao").select("nome").eq("campo", "tipo_servico").eq("ativo", true).order("nome").limit(5000),
+        supabase.from("opcoes_selecao").select("nome").eq("campo", "operacao").eq("ativo", true).order("nome").limit(5000),
       ]);
 
       setSegmentos(segs ?? []);
       setCatEspacos(cats ?? []);
       setUtilizadores(utils ?? []);
       setClientesSugestoes(Array.from(new Set((clientesRows ?? []).map((c: any) => c.nome))).sort());
-      setEspacosSugestoes(Array.from(new Set((espacosRows ?? []).map((e: any) => e.espaco))).filter(Boolean).sort());
+      setEspacosSugestoes(Array.from(new Set((espacosRows ?? []).map((e: any) => e.nome))).filter(Boolean).sort());
       setSourcesSugestoes(Array.from(new Set((sourcesRows ?? []).map((s: any) => s.nome))).sort());
-      setTiposServicoSugestoes(Array.from(new Set((tiposRows ?? []).map((t: any) => t.tipo_servico))).filter(Boolean).sort());
-      setOperacaoSugestoes(Array.from(new Set((operacaoRows ?? []).map((o: any) => o.operacao))).filter(Boolean).sort());
+      setTiposServicoSugestoes(Array.from(new Set((tiposRows ?? []).map((t: any) => t.nome))).filter(Boolean).sort());
+      setOperacaoSugestoes(Array.from(new Set((operacaoRows ?? []).map((o: any) => o.nome))).filter(Boolean).sort());
 
       if (modoEdicao) {
         const { data: evento, error: erroEvento } = await supabase
@@ -426,6 +426,16 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
         const { data: criado, error } = await supabase.from("pipeline").insert(payload).select("id").single();
         if (error) throw error;
         pipelineId = (criado as any).id;
+      }
+
+      // Valores novos escolhidos nos campos "S/I" passam a fazer parte das opções.
+      const novas = [
+        ["tipo_servico", form.tipo_servico], ["espaco", form.espaco], ["operacao", form.operacao],
+      ]
+        .map(([campo, nome]) => ({ campo, nome: nome.trim() }))
+        .filter((o) => o.nome);
+      if (novas.length > 0) {
+        await supabase.from("opcoes_selecao").upsert(novas, { onConflict: "campo,nome", ignoreDuplicates: true });
       }
 
       if (pipelineId) {

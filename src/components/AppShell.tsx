@@ -9,7 +9,7 @@ import { menuItems } from "@/lib/mockData";
 const SEM_SHELL = ["/login", "/definir-password"];
 
 // Áreas já construídas. As restantes aparecem no menu como "em breve".
-const DISPONIVEIS = ["/calendario", "/pipeline", "/key-figures", "/tarefas"];
+const DISPONIVEIS = ["/calendario", "/pipeline", "/key-figures", "/tarefas", "/back-office"];
 
 type Separador = { id: number; src: string; path: string; titulo: string };
 
