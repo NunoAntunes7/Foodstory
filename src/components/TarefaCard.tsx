@@ -1,6 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
+import TarefaDetalhe from "@/components/TarefaDetalhe";
 import { supabase } from "@/lib/supabaseClient";
 import { abrirEmNovoSeparador } from "@/lib/tabs";
 import { ESTADOS, dataPt, type Tarefa } from "@/lib/tarefas";
@@ -32,6 +34,8 @@ export default function TarefaCard({
   mostrarEvento: boolean;
   onAlterada: (id: number, parcial: Partial<Tarefa>) => void;
 }) {
+  const [aberto, setAberto] = useState(false);
+
   async function mudarEstado(estado: string) {
     if (!supabase) return;
     const concluida = estado === "Concluída";
@@ -63,7 +67,7 @@ export default function TarefaCard({
     <div className="rounded-xl border border-[#E7E6F0] bg-white p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className={`font-medium text-sm ${fechada ? "line-through opacity-60" : ""}`}>{t.titulo}</p>
+          <button onClick={() => setAberto(true)} className={`font-medium text-sm text-left hover:underline ${fechada ? "line-through opacity-60" : ""}`}>{t.titulo}</button>
           {t.descricao && <p className="text-sm text-[#6B6B76] mt-1 whitespace-pre-wrap">{t.descricao}</p>}
           <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs text-[#6B6B76]">
             {mostrarEvento &&
@@ -104,7 +108,13 @@ export default function TarefaCard({
         <select value={t.responsavel_id} onChange={(e) => reatribuir(Number(e.target.value))} className="h-8 rounded-lg border border-[#E7E6F0] px-2 text-xs" title="Atribuído a">
           {utilizadores.map((u) => <option key={u.id} value={u.id}>Para {u.nome}</option>)}
         </select>
+        <button onClick={() => setAberto(true)} className="h-8 rounded-lg border border-[#E7E6F0] px-3 text-xs hover:border-brand-400 ml-auto">
+          Detalhe
+        </button>
       </div>
+      {aberto && (
+        <TarefaDetalhe t={t} utilizadores={utilizadores} meuId={meuId} onFechar={() => setAberto(false)} onAlterada={onAlterada} />
+      )}
     </div>
   );
 }
