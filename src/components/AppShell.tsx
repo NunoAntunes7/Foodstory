@@ -18,6 +18,8 @@ function tituloDe(path: string): string {
   if (path === "/pipeline") return "Pipeline";
   if (path.startsWith("/calendario")) return "Calendário";
   if (path === "/pipeline/novo") return "Novo evento";
+  const cs = path.match(/^\/pipeline\/(\d+)\/cs/);
+  if (cs) return `CS #${cs[1]}`;
   const editar = path.match(/^\/pipeline\/(\d+)\/editar/);
   if (editar) return `Evento #${editar[1]}`;
   if (path.startsWith("/key-figures")) return "Key Figures";

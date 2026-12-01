@@ -97,6 +97,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
   const modoEdicao = typeof eventoId === "number";
 
   const [carregado, setCarregado] = useState(false);
+  const [statusOriginal, setStatusOriginal] = useState<string | null>(null);
   const [aGuardar, setAGuardar] = useState(false);
   const [erro, setErro] = useState("");
   const [form, setForm] = useState<FormState>(ESTADO_INICIAL);
@@ -173,6 +174,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
         }
 
         const e: any = evento;
+        setStatusOriginal(e.status);
         setForm({
           status: e.status,
           data: e.data,
@@ -344,6 +346,40 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
     };
   }
 
+  async function gerarTarefaCS(pipelineId: number) {
+    if (!supabase) return;
+    const { data: existente } = await supabase
+      .from("tarefas").select("id").eq("pipeline_id", pipelineId).like("titulo", "Criar CS%").limit(1);
+    if (existente && existente.length > 0) return;
+
+    const { data: ativos } = await supabase
+      .from("utilizadores").select("id").in("id", form.comerciais).eq("estado_conta", "Ativo");
+    let responsaveis = (ativos ?? []).map((u: any) => u.id as number);
+    if (responsaveis.length === 0 && meuUtilizadorId) responsaveis = [meuUtilizadorId];
+    if (responsaveis.length === 0) return;
+
+    // Prazo: 7 dias antes do evento (ou hoje, se já for mais perto).
+    const d = new Date(`${form.data}T12:00:00`);
+    d.setDate(d.getDate() - 7);
+    const hoje = new Date().toISOString().slice(0, 10);
+    const prazo = d.toISOString().slice(0, 10) < hoje ? hoje : d.toISOString().slice(0, 10);
+
+    await supabase.from("tarefas").insert(
+      responsaveis.map((id) => ({
+        titulo: `Criar CS – ${form.cliente_final.trim()} (${form.data.split("-").reverse().join("/")})`,
+        descricao: "Evento adjudicado. Criar a Comunicação de Serviço (CS) do evento.",
+        pipeline_id: pipelineId,
+        responsavel_id: id,
+        departamento: "Comercial",
+        prioridade: "Elevada",
+        estado: "Por fazer",
+        prazo,
+        criado_por: meuUtilizadorId,
+        origem: "Automática",
+      }))
+    );
+  }
+
   async function handleSubmit(ev: React.FormEvent) {
     ev.preventDefault();
     setErro("");
@@ -438,6 +474,15 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
         await supabase.from("opcoes_selecao").upsert(novas, { onConflict: "campo,nome", ignoreDuplicates: true });
       }
 
+      // Passou a Ganho: gera a tarefa "Criar CS" para a(s) comercial(is) responsável(is).
+      if (pipelineId && form.status === "Ganho" && statusOriginal !== "Ganho") {
+        try {
+          await gerarTarefaCS(pipelineId);
+        } catch {
+          /* a tarefa não deve impedir a gravação do evento */
+        }
+      }
+
       if (pipelineId) {
         const linhas = form.comerciais.map((utilizadorId) => ({ pipeline_id: pipelineId, utilizador_id: utilizadorId }));
         const { error: erroComerciais } = await supabase.from("pipeline_comerciais").insert(linhas);
@@ -463,7 +508,17 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
     <main className="max-w-3xl mx-auto px-4 py-8">
       <div className="mb-6">
         <a href="/pipeline" className="text-xs text-[#6B6B76] hover:underline">← Pipeline</a>
-        <h1 className="text-xl font-medium mt-1">{modoEdicao ? "Editar evento" : "Novo evento"}</h1>
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <h1 className="text-xl font-medium mt-1">{modoEdicao ? "Editar evento" : "Novo evento"}</h1>
+          {modoEdicao && (
+            <a
+              href={`/pipeline/${eventoId}/cs`}
+              className="rounded-lg border border-[#E7E6F0] bg-white text-sm px-4 h-9 flex items-center hover:border-brand-400"
+            >
+              Comunicação de Serviço (CS)
+            </a>
+          )}
+        </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
