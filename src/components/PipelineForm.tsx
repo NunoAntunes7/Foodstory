@@ -8,13 +8,15 @@ import TarefasEvento from "@/components/TarefasEvento";
 import Combobox, { normalizar } from "@/components/Combobox";
 import { avaliar, formatarNumero } from "@/lib/calc";
 
+const EMPRESAS = ["Foodstory", "Vandelli", "Regium"];
+
 const TODOS_STATUS: Status[] = ["Ganho", "Boa possibilidade", "Em análise", "Perdido"];
 
 type Catalogo = { id: number; nome: string };
 
 type CamposTexto =
   | "data" | "n_fatura" | "cs_versao" | "cliente_direto" | "cliente_final"
-  | "espaco" | "tipo_servico" | "source" | "operacao";
+  | "espaco" | "tipo_servico" | "source" | "operacao" | "empresa";
 
 type CamposNumero =
   | "n_pax" | "fb" | "fatura" | "comissao_paga" | "comissao_recebida" | "sup"
@@ -37,7 +39,7 @@ const ESTADO_INICIAL: FormState = {
   status: "Em análise",
   data: new Date().toISOString().slice(0, 10),
   n_fatura: "", cs_versao: "", cliente_direto: "", cliente_final: "",
-  espaco: "", tipo_servico: "", source: "", operacao: "",
+  espaco: "", tipo_servico: "", source: "", operacao: "", empresa: "",
   segmento_id: "", cat_espaco_id: "", comerciais: [],
   n_pax: "", fb: "", fatura: "", comissao_paga: "", comissao_recebida: "", sup: "",
   custo_producao_fb: "", custo_producao_pes_sala: "", custo_producao_pes_logistica: "",
@@ -177,7 +179,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
           n_fatura: e.n_fatura ?? "", cs_versao: e.cs_versao ?? "",
           cliente_direto: e.cliente_direto?.nome ?? "", cliente_final: e.cliente_final?.nome ?? "",
           espaco: e.espaco ?? "", tipo_servico: e.tipo_servico ?? "",
-          source: e.sources?.nome ?? "", operacao: e.operacao ?? "",
+          source: e.sources?.nome ?? "", operacao: e.operacao ?? "", empresa: e.empresa ?? "",
           segmento_id: e.segmento_id ? String(e.segmento_id) : "",
           cat_espaco_id: e.cat_espaco_id ? String(e.cat_espaco_id) : "",
           comerciais: (e.pipeline_comerciais ?? []).map((pc: any) => pc.utilizador_id),
@@ -235,6 +237,17 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
     return avaliar(v, { pax: p }) ?? 0;
   }
 
+  // Ao escolher a categoria de espaço, sugere a empresa (se ainda não houver uma).
+  function escolherCatEspaco(id: string) {
+    const nome = catEspacos.find((c) => String(c.id) === id)?.nome ?? "";
+    setForm((f) => ({
+      ...f,
+      cat_espaco_id: id,
+      empresa: f.empresa || (nome === "Vandelli" ? "Vandelli" : nome === "Regium" ? "Regium" : id ? "Foodstory" : ""),
+    }));
+    setErro("");
+  }
+
   const [tentou, setTentou] = useState(false);
   const ganho = form.status === "Ganho";
   const deriv = calcularCamposDerivados(form);
@@ -245,7 +258,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
       ["data", !f.data], ["cliente_direto", !f.cliente_direto.trim()], ["cliente_final", !f.cliente_final.trim()],
       ["segmento_id", !f.segmento_id], ["cat_espaco_id", !f.cat_espaco_id], ["tipo_servico", !f.tipo_servico.trim()],
       ["source", !f.source.trim() || !sourcesSugestoes.some((x) => normalizar(x) === normalizar(f.source))],
-      ["comerciais", f.comerciais.length === 0], ["n_pax", !f.n_pax],
+      ["empresa", !f.empresa], ["comerciais", f.comerciais.length === 0], ["n_pax", !f.n_pax],
     ];
     if (f.status === "Ganho") r.push(["espaco", !f.espaco.trim()], ["fb", !f.fb]);
     return r.filter(([, x]) => x).map(([k]) => k);
@@ -340,7 +353,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
     const nomes: Record<string, string> = {
       data: "Data", cliente_direto: "Cliente direto", cliente_final: "Cliente final",
       segmento_id: "Segmento", cat_espaco_id: "Cat Espaço", tipo_servico: "Tipo serviço",
-      source: "Source (escolhe um valor da lista)", comerciais: "Comercial", n_pax: "N Pax",
+      source: "Source (escolhe um valor da lista)", empresa: "Empresa", comerciais: "Comercial", n_pax: "N Pax",
       espaco: "Espaço", fb: "F&B",
     };
     const falta = emFalta(form);
@@ -372,6 +385,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
         tipo_servico: form.tipo_servico || null,
         source_id: sourceId,
         operacao: form.operacao || null,
+        empresa: form.empresa,
         n_pax: num(form.n_pax),
         fb: num(form.fb),
         fatura: form.fatura ? num(form.fatura) : null,
@@ -472,7 +486,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
             </div>
             <div>
               <label className={labelClass(true)}>Cat Espaço *</label>
-              <select className={inputClass(inv("cat_espaco_id"))} value={form.cat_espaco_id} onChange={(e) => set("cat_espaco_id", e.target.value)}>
+              <select className={inputClass(inv("cat_espaco_id"))} value={form.cat_espaco_id} onChange={(e) => escolherCatEspaco(e.target.value)}>
                 <option value="">Escolhe…</option>
                 {catEspacos.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
               </select>
@@ -480,6 +494,13 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
             <div>
               <label className={labelClass(ganho)}>Espaço{ganho ? " *" : ""}</label>
               <Combobox value={form.espaco} onChange={(v) => set("espaco", v)} opcoes={espacosSugestoes} permitirNovo invalido={inv("espaco")} />
+            </div>
+            <div>
+              <label className={labelClass(true)}>Empresa *</label>
+              <select className={inputClass(inv("empresa"))} value={form.empresa} onChange={(e) => set("empresa", e.target.value)}>
+                <option value="">Escolhe…</option>
+                {EMPRESAS.map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
             </div>
             <div>
               <label className={labelClass(true)}>Tipo serviço *</label>
