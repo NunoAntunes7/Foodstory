@@ -32,6 +32,10 @@ type PipelineEvento = {
   fatura: number;
 };
 
+function norm(s: string) {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
 function formatEUR(v: number) {
   return v.toLocaleString("pt-PT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 }
@@ -52,6 +56,7 @@ export default function PipelinePage() {
   const [mes, setMes] = useState(mesesDisponiveis.includes(mesAtualStr) ? mesAtualStr : mesesDisponiveis[0]);
   const [statusAtivos, setStatusAtivos] = useState<Status[]>(["Ganho", "Boa possibilidade", "Em análise"]);
   const [comercial, setComercial] = useState("Todos");
+  const [cliente, setCliente] = useState("");
   const [empresa, setEmpresa] = useState("Todas");
   const [catEspaco, setCatEspaco] = useState("Todas");
 
@@ -76,11 +81,19 @@ export default function PipelinePage() {
 
       // Filtro por mês feito no servidor (não trazemos o ano todo de cada vez —
       // evita o limite por defeito de linhas por pedido da API do Supabase).
-      const inicio = `${mes}-01`;
-      const [anoStr, mesStr] = mes.split("-");
-      const anoNum = Number(anoStr);
-      const mesNum = Number(mesStr);
-      const proximoMes = mesNum === 12 ? `${anoNum + 1}-01-01` : `${anoNum}-${String(mesNum + 1).padStart(2, "0")}-01`;
+      // "ano" = o ano inteiro (útil para pesquisar um cliente em todos os meses).
+      let inicio: string;
+      let proximoMes: string;
+      if (mes === "ano") {
+        inicio = `${anoAtual}-01-01`;
+        proximoMes = `${anoAtual + 1}-01-01`;
+      } else {
+        inicio = `${mes}-01`;
+        const [anoStr, mesStr] = mes.split("-");
+        const anoNum = Number(anoStr);
+        const mesNum = Number(mesStr);
+        proximoMes = mesNum === 12 ? `${anoNum + 1}-01-01` : `${anoNum}-${String(mesNum + 1).padStart(2, "0")}-01`;
+      }
 
       // O Supabase limita cada pedido a um máximo de linhas (normalmente 1000),
       // independentemente do .limit() pedido — paginamos com .range() para nunca
@@ -140,6 +153,7 @@ export default function PipelinePage() {
     setCarregado(false);
     setEmpresa("Todas");
     setCatEspaco("Todas");
+    setCliente("");
     setComercial("Todos"); // o filtro de comercial é por mês; ao mudar de mês, repõe para não esconder dados sem se perceber porquê
     load();
   }, [router, mes]);
@@ -162,12 +176,16 @@ export default function PipelinePage() {
     // O mês já foi filtrado no servidor (ver query acima); aqui só falta status e comercial.
     return eventos.filter((e) => {
       if (!statusAtivos.includes(e.status)) return false;
+      if (cliente.trim()) {
+        const q = norm(cliente);
+        if (!norm(e.cliente_direto).includes(q) && !norm(e.cliente_final).includes(q)) return false;
+      }
       if (empresa !== "Todas" && e.empresa !== empresa) return false;
       if (catEspaco !== "Todas" && e.cat_espaco !== catEspaco) return false;
       if (comercial !== "Todos" && !e.comercial.split(" / ").includes(comercial)) return false;
       return true;
     });
-  }, [eventos, statusAtivos, comercial, empresa, catEspaco]);
+  }, [eventos, statusAtivos, comercial, empresa, catEspaco, cliente]);
 
   const kpis = useMemo(() => {
     const totais = { total: 0, ponderado: 0, ganho: 0, boa: 0, analise: 0 };
@@ -224,6 +242,7 @@ export default function PipelinePage() {
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <select value={mes} onChange={(e) => setMes(e.target.value)} className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm">
           {mesesDisponiveis.length === 0 && <option value="">Sem eventos</option>}
+          <option value="ano">Ano {anoAtual} (todos os meses)</option>
           {mesesDisponiveis.map((m) => (
             <option key={m} value={m}>{m}</option>
           ))}
@@ -234,6 +253,14 @@ export default function PipelinePage() {
             <option key={c} value={c}>{c === "Todos" ? "Comercial: Todos" : c}</option>
           ))}
         </select>
+
+        <input
+          value={cliente}
+          onChange={(e) => setCliente(e.target.value)}
+          placeholder="Cliente (direto ou final)"
+          className="h-9 w-56 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm"
+          aria-label="Filtrar por cliente"
+        />
 
         <select value={empresa} onChange={(e) => setEmpresa(e.target.value)} className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm">
           {empresas.map((c) => (
