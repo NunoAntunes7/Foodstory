@@ -17,7 +17,10 @@ type Item = {
   status?: Status;
   link?: string;
   concluida?: boolean;
+  pax?: number;
 };
+
+type Alerta = { id: number; titulo: string; prazo: string | null; responsavel: string; evento: string; dataEvento: string; pipelineId: number };
 
 const MESES = [
   "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
@@ -62,6 +65,41 @@ export default function CalendarioPage() {
   const [pessoa, setPessoa] = useState("Todos");
   const [grupo, setGrupo] = useState("Todos");
   const [utilizadores, setUtilizadores] = useState<{ nome: string; grupo: string | null }[]>([]);
+
+  const [alertas, setAlertas] = useState<Alerta[]>([]);
+
+  // Tarefas por concluir em eventos dos próximos 7 dias (independente do mês em vista).
+  useEffect(() => {
+    async function carregarAlertas() {
+      if (!supabase) return;
+      const h = new Date();
+      const de = chaveDia(h);
+      const ate = chaveDia(new Date(h.getFullYear(), h.getMonth(), h.getDate() + 7));
+      const { data } = await supabase
+        .from("tarefas")
+        .select(
+          `id, titulo, prazo, estado, pipeline_id,
+           responsavel:utilizadores!tarefas_responsavel_id_fkey(nome),
+           pipeline!inner(data, status, cliente_final:clientes!pipeline_cliente_final_id_fkey(nome))`
+        )
+        .not("estado", "in", '("Concluída","Cancelada")')
+        .gte("pipeline.data", de)
+        .lte("pipeline.data", ate)
+        .neq("pipeline.status", "Perdido");
+      const lista: Alerta[] = ((data as any[]) ?? []).map((t) => ({
+        id: t.id,
+        titulo: t.titulo,
+        prazo: t.prazo,
+        responsavel: t.responsavel?.nome ?? "",
+        evento: t.pipeline?.cliente_final?.nome ?? "—",
+        dataEvento: String(t.pipeline?.data ?? "").slice(0, 10),
+        pipelineId: t.pipeline_id,
+      }));
+      lista.sort((a, b) => a.dataEvento.localeCompare(b.dataEvento));
+      setAlertas(lista);
+    }
+    carregarAlertas();
+  }, []);
 
   useEffect(() => {
     async function carregarUtilizadores() {
@@ -152,6 +190,7 @@ export default function CalendarioPage() {
           detalhe: [e.tipo_servico, e.espaco, e.n_pax ? `${e.n_pax} pax` : null].filter(Boolean).join(" · "),
           pessoas: comerciais,
           status: e.status,
+          pax: Number(e.n_pax ?? 0),
           link: `/pipeline/${e.id}/editar`
         });
       }
@@ -209,7 +248,12 @@ export default function CalendarioPage() {
   }, [visiveis]);
 
   const doMes = visiveis.filter((i) => Number(i.dia.slice(5, 7)) === mes + 1 && Number(i.dia.slice(0, 4)) === ano);
-  const nEventos = doMes.filter((i) => i.tipo === "evento").length;
+  const eventosMes = doMes.filter((i) => i.tipo === "evento");
+  const nEventos = eventosMes.length;
+  const nPessoas = eventosMes.reduce((t, i) => t + (i.pax ?? 0), 0);
+  const alertasVisiveis = alertas.filter(
+    (a) => (pessoa === "Todos" || a.responsavel === pessoa) && (grupo === "Todos" || nomesDoGrupo.has(a.responsavel))
+  );
   const nTarefas = doMes.filter((i) => i.tipo === "tarefa" && !i.concluida).length;
 
   function mudarMes(delta: number) {
@@ -320,18 +364,51 @@ export default function CalendarioPage() {
 
       {erro && <p className="text-sm text-red-600 mb-3">{erro}</p>}
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
-        <div className="rounded-xl bg-white border border-[#E7E6F0] p-3">
-          <p className="text-xs text-[#6B6B76]">Eventos este mês</p>
-          <p className="text-xl font-medium">{nEventos}</p>
+      {alertasVisiveis.length > 0 && (
+        <div className="rounded-xl border border-orange-300 bg-orange-50 p-4 mb-4">
+          <p className="text-sm font-medium text-orange-900 mb-2">
+            ⚠ {alertasVisiveis.length} {alertasVisiveis.length === 1 ? "tarefa por concluir" : "tarefas por concluir"} em eventos dos próximos 7 dias
+          </p>
+          <ul className="space-y-1">
+            {alertasVisiveis.map((a) => (
+              <li key={a.id}>
+                <button
+                  onClick={(ev) => abrir(`/pipeline/${a.pipelineId}/editar`, ev)}
+                  className="w-full text-left text-sm text-orange-900 hover:underline"
+                >
+                  <span className="font-medium">{new Date(`${a.dataEvento}T12:00:00`).toLocaleDateString("pt-PT", { day: "2-digit", month: "2-digit" })}</span>
+                  {" · "}{a.evento}{" · "}{a.titulo}
+                  {a.responsavel && <span className="opacity-80"> ({a.responsavel})</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
-        <div className="rounded-xl bg-white border border-[#E7E6F0] p-3">
-          <p className="text-xs text-[#6B6B76]">Tarefas pendentes</p>
-          <p className="text-xl font-medium">{nTarefas}</p>
-        </div>
-        <div className="rounded-xl bg-white border border-[#E7E6F0] p-3 col-span-2 sm:col-span-1">
-          <p className="text-xs text-[#6B6B76]">Estado</p>
-          <p className="text-sm mt-1">{carregado ? "Atualizado" : "A carregar…"}</p>
+      )}
+
+      <div className="mb-4">
+        <p className="text-xs text-[#6B6B76] mb-2">Resumo de {MESES[mes]} {ano}</p>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div className="rounded-xl bg-white border border-[#E7E6F0] p-3">
+            <p className="text-xs text-[#6B6B76]">Eventos</p>
+            <p className="text-xl font-medium">{nEventos}</p>
+          </div>
+          <div className="rounded-xl bg-white border border-[#E7E6F0] p-3">
+            <p className="text-xs text-[#6B6B76]">Pessoas (N Pax)</p>
+            <p className="text-xl font-medium">{nPessoas.toLocaleString("pt-PT")}</p>
+          </div>
+          <div className="rounded-xl border border-dashed border-[#E7E6F0] p-3" title="Por definir">
+            <p className="text-xs text-[#A3A3AE]">Clientes</p>
+            <p className="text-sm text-[#A3A3AE] mt-1">em breve</p>
+          </div>
+          <div className="rounded-xl border border-dashed border-[#E7E6F0] p-3" title="Por definir">
+            <p className="text-xs text-[#A3A3AE]">Crianças</p>
+            <p className="text-sm text-[#A3A3AE] mt-1">em breve</p>
+          </div>
+          <div className="rounded-xl bg-white border border-[#E7E6F0] p-3">
+            <p className="text-xs text-[#6B6B76]">Tarefas pendentes</p>
+            <p className="text-xl font-medium">{nTarefas}</p>
+          </div>
         </div>
       </div>
 
