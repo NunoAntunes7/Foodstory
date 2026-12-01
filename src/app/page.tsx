@@ -39,7 +39,7 @@ export default function HomePage() {
           .from("tarefas")
           .select("id", { count: "exact", head: true })
           .eq("responsavel_id", utilizador.id)
-          .eq("estado", "Pendente");
+          .not("estado", "in", '("Concluída","Cancelada")');
         setTarefasPendentes(count ?? 0);
       }
 
