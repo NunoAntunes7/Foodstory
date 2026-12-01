@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import type { Status } from "@/lib/mockData";
 import TarefasEvento from "@/components/TarefasEvento";
+import Combobox, { normalizar } from "@/components/Combobox";
+import { avaliar, formatarNumero } from "@/lib/calc";
 
 const TODOS_STATUS: Status[] = ["Ganho", "Boa possibilidade", "Em análise", "Perdido"];
 
@@ -47,8 +49,28 @@ const ESTADO_INICIAL: FormState = {
   producao_aluguer_espacos: "", producao_limpeza: "", producao_outros: "",
 };
 
-function inputClass() {
-  return "w-full h-10 rounded-lg border border-[#E7E6F0] px-3 text-sm";
+function inputClass(invalido?: boolean) {
+  return `w-full h-10 rounded-lg border px-3 text-sm ${invalido ? "border-red-400" : "border-[#E7E6F0]"}`;
+}
+
+function eur(v: number | null): string {
+  return v == null ? "-" : v.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+}
+function pct(v: number | null): string {
+  return v == null ? "-" : (v * 100).toLocaleString("pt-PT", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " %";
+}
+
+function Grupo({ titulo, abertoInicial, children }: { titulo: string; abertoInicial?: boolean; children: React.ReactNode }) {
+  const [aberto, setAberto] = useState(!!abertoInicial);
+  return (
+    <section className="rounded-xl border border-[#E7E6F0] bg-white">
+      <button type="button" onClick={() => setAberto(!aberto)} className="w-full flex items-center justify-between p-5 text-left">
+        <h2 className="text-sm font-medium">{titulo}</h2>
+        <span className="text-[#6B6B76] text-xs">{aberto ? "▲" : "▼"}</span>
+      </button>
+      <div className={aberto ? "px-5 pb-5" : "hidden"}>{children}</div>
+    </section>
+  );
 }
 function labelClass(obrigatorio?: boolean) {
   return `block text-xs mb-1 ${obrigatorio ? "text-[#3A3A44] font-medium" : "text-[#6B6B76]"}`;
@@ -197,6 +219,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
 
   function set<K extends keyof FormState>(campo: K, valor: FormState[K]) {
     setForm((f) => ({ ...f, [campo]: valor }));
+    setErro("");
   }
 
   function toggleComercial(id: number) {
@@ -206,9 +229,45 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
     }));
   }
 
-  function num(v: string): number {
-    const n = Number(v);
-    return Number.isFinite(n) ? n : 0;
+  function num(v: string, pax = form.n_pax): number {
+    if (!v) return 0;
+    const p = avaliar(pax, {}) ?? 0;
+    return avaliar(v, { pax: p }) ?? 0;
+  }
+
+  const [tentou, setTentou] = useState(false);
+  const ganho = form.status === "Ganho";
+  const deriv = calcularCamposDerivados(form);
+
+  // Campos obrigatórios: ao criar, e mais alguns quando o estado é Ganho.
+  function emFalta(f: FormState): string[] {
+    const r: [string, boolean][] = [
+      ["data", !f.data], ["cliente_direto", !f.cliente_direto.trim()], ["cliente_final", !f.cliente_final.trim()],
+      ["segmento_id", !f.segmento_id], ["cat_espaco_id", !f.cat_espaco_id], ["tipo_servico", !f.tipo_servico.trim()],
+      ["source", !f.source.trim() || !sourcesSugestoes.some((x) => normalizar(x) === normalizar(f.source))],
+      ["comerciais", f.comerciais.length === 0], ["n_pax", !f.n_pax],
+    ];
+    if (f.status === "Ganho") r.push(["espaco", !f.espaco.trim()], ["fb", !f.fb]);
+    return r.filter(([, x]) => x).map(([k]) => k);
+  }
+  const faltam = tentou ? emFalta(form) : [];
+  const inv = (k: string) => faltam.includes(k);
+
+  function campoValor(campo: CamposNumero, invalido?: boolean) {
+    const v = form[campo];
+    const mau = v !== "" && avaliar(v, { pax: avaliar(form.n_pax) ?? 0 }) === null;
+    return (
+      <input
+        inputMode="decimal"
+        className={inputClass(invalido || mau)}
+        value={v}
+        onChange={(e) => set(campo, e.target.value)}
+        onBlur={() => {
+          const r = avaliar(v, { pax: avaliar(form.n_pax) ?? 0 });
+          if (r !== null && String(r) !== v) set(campo, formatarNumero(r));
+        }}
+      />
+    );
   }
 
   // Replica as fórmulas de cálculo do Excel (colunas P, Q, T, V, AC, AE, AO-AU),
@@ -277,17 +336,27 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
     setErro("");
 
     if (!supabase) return;
-    if (!form.data || !form.cliente_direto.trim() || !form.segmento_id || !form.cat_espaco_id || !form.source.trim() || form.comerciais.length === 0 || !form.fb) {
-      setErro("Preenche todos os campos obrigatórios: Estado, Data, Cliente direto, Segmento, Cat Espaço, Source, Comercial e F&B.");
+    setTentou(true);
+    const nomes: Record<string, string> = {
+      data: "Data", cliente_direto: "Cliente direto", cliente_final: "Cliente final",
+      segmento_id: "Segmento", cat_espaco_id: "Cat Espaço", tipo_servico: "Tipo serviço",
+      source: "Source (escolhe um valor da lista)", comerciais: "Comercial", n_pax: "N Pax",
+      espaco: "Espaço", fb: "F&B",
+    };
+    const falta = emFalta(form);
+    if (falta.length > 0) {
+      setErro(
+        `Não é possível guardar${form.status === "Ganho" ? " um evento Ganho" : ""}. Campos em falta: ` +
+          falta.map((k) => nomes[k] ?? k).join(", ") + "."
+      );
+      window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
       return;
     }
 
     setAGuardar(true);
     try {
       const clienteDiretoId = await resolveOuCriar("clientes", form.cliente_direto);
-      const clienteFinalId = form.cliente_final.trim()
-        ? await resolveOuCriar("clientes", form.cliente_final)
-        : clienteDiretoId;
+      const clienteFinalId = await resolveOuCriar("clientes", form.cliente_final);
       const sourceId = await resolveOuCriar("sources", form.source);
 
       const payload = {
@@ -303,7 +372,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
         tipo_servico: form.tipo_servico || null,
         source_id: sourceId,
         operacao: form.operacao || null,
-        n_pax: form.n_pax ? num(form.n_pax) : 0,
+        n_pax: num(form.n_pax),
         fb: num(form.fb),
         fatura: form.fatura ? num(form.fatura) : null,
         comissao_paga: num(form.comissao_paga),
@@ -374,8 +443,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        <section className="rounded-xl border border-[#E7E6F0] bg-white p-5">
-          <h2 className="text-sm font-medium mb-4">Dados do evento</h2>
+        <Grupo titulo="Início" abertoInicial>
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelClass(true)}>Estado *</label>
@@ -385,75 +453,59 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
             </div>
             <div>
               <label className={labelClass(true)}>Data *</label>
-              <input type="date" className={inputClass()} value={form.data} onChange={(e) => set("data", e.target.value)} />
+              <input type="date" className={inputClass(inv("data"))} value={form.data} onChange={(e) => set("data", e.target.value)} />
             </div>
-
             <div>
               <label className={labelClass(true)}>Cliente direto *</label>
-              <input list="lista-clientes" className={inputClass()} value={form.cliente_direto} onChange={(e) => set("cliente_direto", e.target.value)} placeholder="Escreve ou escolhe" />
+              <Combobox value={form.cliente_direto} onChange={(v) => set("cliente_direto", v)} opcoes={clientesSugestoes} permitirNovo invalido={inv("cliente_direto")} />
             </div>
             <div>
-              <label className={labelClass()}>Cliente final</label>
-              <input list="lista-clientes" className={inputClass()} value={form.cliente_final} onChange={(e) => set("cliente_final", e.target.value)} placeholder="Se vazio, igual ao direto" />
+              <label className={labelClass(true)}>Cliente final *</label>
+              <Combobox value={form.cliente_final} onChange={(v) => set("cliente_final", v)} opcoes={clientesSugestoes} permitirNovo invalido={inv("cliente_final")} />
             </div>
-            <datalist id="lista-clientes">
-              {clientesSugestoes.map((c) => <option key={c} value={c} />)}
-            </datalist>
-
             <div>
               <label className={labelClass(true)}>Segmento *</label>
-              <select className={inputClass()} value={form.segmento_id} onChange={(e) => set("segmento_id", e.target.value)}>
+              <select className={inputClass(inv("segmento_id"))} value={form.segmento_id} onChange={(e) => set("segmento_id", e.target.value)}>
                 <option value="">Escolhe…</option>
                 {segmentos.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
               </select>
             </div>
             <div>
               <label className={labelClass(true)}>Cat Espaço *</label>
-              <select className={inputClass()} value={form.cat_espaco_id} onChange={(e) => set("cat_espaco_id", e.target.value)}>
+              <select className={inputClass(inv("cat_espaco_id"))} value={form.cat_espaco_id} onChange={(e) => set("cat_espaco_id", e.target.value)}>
                 <option value="">Escolhe…</option>
                 {catEspacos.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
               </select>
             </div>
-
             <div>
-              <label className={labelClass()}>Espaço</label>
-              <input list="lista-espacos" className={inputClass()} value={form.espaco} onChange={(e) => set("espaco", e.target.value)} />
-              <datalist id="lista-espacos">{espacosSugestoes.map((e) => <option key={e} value={e} />)}</datalist>
+              <label className={labelClass(ganho)}>Espaço{ganho ? " *" : ""}</label>
+              <Combobox value={form.espaco} onChange={(v) => set("espaco", v)} opcoes={espacosSugestoes} permitirNovo invalido={inv("espaco")} />
             </div>
             <div>
-              <label className={labelClass()}>Tipo serviço</label>
-              <input list="lista-tipos-servico" className={inputClass()} value={form.tipo_servico} onChange={(e) => set("tipo_servico", e.target.value)} />
-              <datalist id="lista-tipos-servico">{tiposServicoSugestoes.map((t) => <option key={t} value={t} />)}</datalist>
+              <label className={labelClass(true)}>Tipo serviço *</label>
+              <Combobox value={form.tipo_servico} onChange={(v) => set("tipo_servico", v)} opcoes={tiposServicoSugestoes} permitirNovo invalido={inv("tipo_servico")} />
             </div>
-
             <div>
               <label className={labelClass(true)}>Source *</label>
-              <input list="lista-sources" className={inputClass()} value={form.source} onChange={(e) => set("source", e.target.value)} />
-              <datalist id="lista-sources">{sourcesSugestoes.map((s) => <option key={s} value={s} />)}</datalist>
+              <Combobox value={form.source} onChange={(v) => set("source", v)} opcoes={sourcesSugestoes} permitirNovo={false} invalido={inv("source")} />
             </div>
             <div>
               <label className={labelClass()}>Operação</label>
-              <input list="lista-operacao" className={inputClass()} value={form.operacao} onChange={(e) => set("operacao", e.target.value)} />
-              <datalist id="lista-operacao">{operacaoSugestoes.map((o) => <option key={o} value={o} />)}</datalist>
-            </div>
-
-            <div>
-              <label className={labelClass()}>N Pax</label>
-              <input type="number" min="0" className={inputClass()} value={form.n_pax} onChange={(e) => set("n_pax", e.target.value)} />
+              <Combobox value={form.operacao} onChange={(v) => set("operacao", v)} opcoes={operacaoSugestoes} permitirNovo />
             </div>
             <div>
-              <label className={labelClass()}>N Fatura</label>
-              <input className={inputClass()} value={form.n_fatura} onChange={(e) => set("n_fatura", e.target.value)} />
+              <label className={labelClass(true)}>N Pax *</label>
+              {campoValor("n_pax", inv("n_pax"))}
             </div>
             <div>
-              <label className={labelClass()}>CS (versão)</label>
-              <input className={inputClass()} value={form.cs_versao} onChange={(e) => set("cs_versao", e.target.value)} />
+              <label className={labelClass(ganho)}>F&amp;B{ganho ? " *" : ""}</label>
+              {campoValor("fb", inv("fb"))}
             </div>
           </div>
 
           <div className="mt-4">
             <label className={labelClass(true)}>Comercial * (podes escolher mais do que um)</label>
-            <div className="flex flex-wrap gap-2 mt-1">
+            <div className={`flex flex-wrap gap-2 mt-1 ${inv("comerciais") ? "rounded-lg ring-1 ring-red-400 p-1" : ""}`}>
               {utilizadores.map((u) => (
                 <button
                   type="button"
@@ -468,54 +520,41 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
               ))}
             </div>
           </div>
-        </section>
+        </Grupo>
 
-        <section className="rounded-xl border border-[#E7E6F0] bg-white p-5">
-          <h2 className="text-sm font-medium mb-4">Financeiro</h2>
+        <Grupo titulo="Faturação e receitas">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className={labelClass(true)}>F&amp;B *</label>
-              <input type="number" step="0.01" className={inputClass()} value={form.fb} onChange={(e) => set("fb", e.target.value)} />
+              <label className={labelClass()}>CS (gerado pela app)</label>
+              <input className={`${inputClass()} bg-[#F7F7FB]`} value={form.cs_versao} readOnly placeholder="Gerado automaticamente" />
             </div>
             <div>
-              <label className={labelClass()}>Fatura</label>
-              <input type="number" step="0.01" className={inputClass()} value={form.fatura} onChange={(e) => set("fatura", e.target.value)} />
+              <label className={labelClass()}>N Fatura</label>
+              <input className={inputClass()} value={form.n_fatura} onChange={(e) => set("n_fatura", e.target.value)} />
             </div>
-            <div>
-              <label className={labelClass()}>Comissão paga</label>
-              <input type="number" step="0.01" className={inputClass()} value={form.comissao_paga} onChange={(e) => set("comissao_paga", e.target.value)} />
-            </div>
-            <div>
-              <label className={labelClass()}>Comissão recebida</label>
-              <input type="number" step="0.01" className={inputClass()} value={form.comissao_recebida} onChange={(e) => set("comissao_recebida", e.target.value)} />
-            </div>
-            <div>
-              <label className={labelClass()}>SUP</label>
-              <input type="number" step="0.01" className={inputClass()} value={form.sup} onChange={(e) => set("sup", e.target.value)} />
-            </div>
+            <div><label className={labelClass()}>Fatura</label>{campoValor("fatura")}</div>
+            <div><label className={labelClass()}>Comissão paga</label>{campoValor("comissao_paga")}</div>
+            <div><label className={labelClass()}>Comissão recebida</label>{campoValor("comissao_recebida")}</div>
+            <div><label className={labelClass()}>SUP</label>{campoValor("sup")}</div>
           </div>
-        </section>
+          <p className="mt-3 text-[11px] text-[#6B6B76]">Podes escrever contas, como 1967+980+240 ou pax*126.</p>
+        </Grupo>
 
-        <details className="rounded-xl border border-[#E7E6F0] bg-white p-5">
-          <summary className="text-sm font-medium cursor-pointer">Custos de produção (pessoal)</summary>
-          <div className="grid grid-cols-2 gap-4 mt-4">
+        <Grupo titulo="Custos de produção (pessoal)">
+          <div className="grid grid-cols-2 gap-4">
             {[
               ["custo_producao_fb", "F&B"], ["custo_producao_pes_sala", "Pes Sala"],
               ["custo_producao_pes_logistica", "Pes Logística"], ["custo_producao_pes_cozinha", "Pes Cozinha"],
               ["custo_producao_pes_copa", "Pes Copa"], ["custo_producao_t_logistica", "T Logística"],
               ["custo_producao_t_cozinha", "T Cozinha"],
             ].map(([campo, label]) => (
-              <div key={campo}>
-                <label className={labelClass()}>{label}</label>
-                <input type="number" step="0.01" className={inputClass()} value={(form as any)[campo]} onChange={(e) => set(campo as any, e.target.value)} />
-              </div>
+              <div key={campo}><label className={labelClass()}>{label}</label>{campoValor(campo as CamposNumero)}</div>
             ))}
           </div>
-        </details>
+        </Grupo>
 
-        <details className="rounded-xl border border-[#E7E6F0] bg-white p-5">
-          <summary className="text-sm font-medium cursor-pointer">Custos por categoria</summary>
-          <div className="grid grid-cols-2 gap-4 mt-4">
+        <Grupo titulo="Custos por categoria e produção">
+          <div className="grid grid-cols-2 gap-4">
             {[
               ["custo_decoracao", "Decoração"], ["custo_seguranca", "Segurança"], ["custo_animacao", "Animação"],
               ["custo_aluguer_espacos", "Aluguer espaços"], ["custo_staff", "Staff"], ["custo_taxa_logistica", "Taxa Logística"],
@@ -524,13 +563,28 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
               ["producao_animacao", "Produção — Animação"], ["producao_aluguer_espacos", "Produção — Aluguer espaços"],
               ["producao_limpeza", "Produção — Limpeza"], ["producao_outros", "Produção — Outros"],
             ].map(([campo, label]) => (
-              <div key={campo}>
+              <div key={campo}><label className={labelClass()}>{label}</label>{campoValor(campo as CamposNumero)}</div>
+            ))}
+          </div>
+        </Grupo>
+
+        <Grupo titulo="Totais e margens (calculados)">
+          <div className="grid grid-cols-2 gap-4">
+            {[
+              ["Proveito", eur(deriv.proveito)], ["V Pax", eur(deriv.v_pax)], ["DIF", eur(deriv.dif)],
+              ["Total", eur(deriv.total_receita)], ["Total custo", eur(deriv.total_custo)],
+              ["Margem €", eur(deriv.margem_eur)], ["Margem %", pct(deriv.margem_pct)],
+              ["Margem F&B €", eur(deriv.margem_fb_eur)], ["Margem F&B %", pct(deriv.margem_fb_pct)],
+              ["Margem Produção €", eur(deriv.margem_producao_eur)], ["Margem Produção %", pct(deriv.margem_producao_pct)],
+              ["Sala %", pct(deriv.sala_pct)],
+            ].map(([label, valor]) => (
+              <div key={label}>
                 <label className={labelClass()}>{label}</label>
-                <input type="number" step="0.01" className={inputClass()} value={(form as any)[campo]} onChange={(e) => set(campo as any, e.target.value)} />
+                <div className="h-10 rounded-lg border border-[#E7E6F0] bg-[#F7F7FB] px-3 flex items-center text-sm">{valor}</div>
               </div>
             ))}
           </div>
-        </details>
+        </Grupo>
 
         {erro && <p className="text-sm text-status-perdido">{erro}</p>}
 
@@ -556,4 +610,3 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
     </main>
   );
 }
-
