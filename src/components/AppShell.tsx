@@ -192,10 +192,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       )}
 
       <aside
-        className={`${menuAberto ? "flex" : "hidden"} md:flex fixed md:static inset-y-0 left-0 z-30 w-56 shrink-0 flex-col bg-white border-r border-[#E7E6F0]`}
+        className={`${menuAberto ? "flex" : "hidden"} md:flex fixed md:static inset-y-0 left-0 z-30 w-56 shrink-0 flex-col bg-black text-white border-r border-white/10`}
       >
-        <div className="h-14 px-5 flex items-center border-b border-[#E7E6F0]">
-          <span className="font-medium text-brand-600">FoodStory</span>
+        <div className="h-14 px-5 flex items-center border-b border-white/10">
+          <img src="/brand/logo.png" alt="FoodStory" className="h-7 w-auto" />
         </div>
 
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
@@ -207,7 +207,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               return (
                 <div
                   key={item.href}
-                  className="flex items-center gap-3 rounded-lg px-3 h-10 text-sm text-[#A3A3AE] cursor-default"
+                  className="flex items-center gap-3 rounded-lg px-3 h-10 text-sm text-white/35 cursor-default"
                   title="Em breve"
                 >
                   <Icone nome={item.icon} />
@@ -223,8 +223,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                 title="Ctrl+clique abre num novo separador"
                 className={`w-full flex items-center gap-3 rounded-lg px-3 h-10 text-sm text-left transition-colors ${
                   selecionado
-                    ? "bg-brand-50 text-brand-600 font-medium"
-                    : "text-[#4A4A55] hover:bg-[#F7F7FB]"
+                    ? "bg-white/15 text-white font-medium"
+                    : "text-white/75 hover:bg-white/10 hover:text-white"
                 }`}
               >
                 <Icone nome={item.icon} />
@@ -234,9 +234,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="border-t border-[#E7E6F0] p-3">
-          <p className="text-xs text-[#6B6B76] px-3 truncate">{nome || "utilizador"}</p>
-          <button onClick={sair} className="mt-1 w-full text-left text-xs text-[#6B6B76] hover:underline px-3 h-8">
+        <div className="border-t border-white/10 p-3">
+          <p className="text-xs text-white/60 px-3 truncate">{nome || "utilizador"}</p>
+          <button onClick={sair} className="mt-1 w-full text-left text-xs text-white/60 hover:text-white hover:underline px-3 h-8">
             Sair
           </button>
         </div>
