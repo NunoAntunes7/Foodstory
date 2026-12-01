@@ -14,6 +14,7 @@ const LISTAS = [
   { chave: "tipo_servico", titulo: "Tipo serviço", tabela: "opcoes_selecao", campo: "tipo_servico" },
   { chave: "espaco", titulo: "Espaço", tabela: "opcoes_selecao", campo: "espaco" },
   { chave: "operacao", titulo: "Operação", tabela: "opcoes_selecao", campo: "operacao" },
+  { chave: "momento", titulo: "Momentos de serviço (CS)", tabela: "opcoes_selecao", campo: "momento_servico" },
 ] as const;
 
 function norm(s: string) {
