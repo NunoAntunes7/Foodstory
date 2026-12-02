@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import CsDocumento from "@/components/CsDocumento";
+import TarefasEvento from "@/components/TarefasEvento";
 import {
   ESTADOS_CS, FUNCOES_PESSOAL, conteudoInicial, normalizarConteudo,
   type CsCabecalho, type CsConteudo, type Momento, type Pessoal,
@@ -359,6 +360,10 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
           <button type="button" onClick={guardar} disabled={aGuardar} className="h-10 rounded-lg bg-brand-500 text-white text-sm font-medium px-5 hover:bg-brand-600 disabled:opacity-60">
             {aGuardar ? "A guardar…" : csId ? "Guardar nova versão" : "Criar CS"}
           </button>
+        </div>
+
+        <div className="mb-6">
+          <TarefasEvento pipelineId={pipelineId} meuUtilizadorId={meuId} titulo="Tarefas desta CS / evento" />
         </div>
 
         {versoes.length > 0 && (

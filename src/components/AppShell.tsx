@@ -9,7 +9,7 @@ import { menuItems } from "@/lib/mockData";
 const SEM_SHELL = ["/login", "/definir-password"];
 
 // Áreas já construídas. As restantes aparecem no menu como "em breve".
-const DISPONIVEIS = ["/calendario", "/pipeline", "/key-figures", "/tarefas", "/back-office"];
+const DISPONIVEIS = ["/calendario", "/pipeline", "/cs", "/key-figures", "/tarefas", "/back-office"];
 
 type Separador = { id: number; src: string; path: string; titulo: string };
 
@@ -24,6 +24,7 @@ function tituloDe(path: string): string {
   if (editar) return `Evento #${editar[1]}`;
   if (path.startsWith("/key-figures")) return "Key Figures";
   if (path.startsWith("/tarefas")) return "Tarefas";
+  if (path === "/cs") return "CS";
   const item = menuItems.find((m) => path.startsWith(m.href));
   return item ? item.label : path;
 }
@@ -36,6 +37,7 @@ function Icone({ nome }: { nome: string }) {
     chart: ["M4 20V10", "M10 20V4", "M16 20v-7", "M22 20H2"],
     truck: ["M1 6h13v10H1z", "M14 10h4l3 3v3h-7", "M4 17a2 2 0 104 0a2 2 0 10-4 0", "M15 17a2 2 0 104 0a2 2 0 10-4 0"],
     invoice: ["M6 2h12v20l-3-2-3 2-3-2-3 2z", "M9 7h6", "M9 11h6"],
+    doc: ["M6 2h9l5 5v15H6z", "M14 2v6h6", "M9 13h8", "M9 17h8"],
     check: ["M9 12l2 2 4-4", "M4 4h16v16H4z"],
     settings: ["M4 6h10", "M18 6h2", "M4 12h2", "M10 12h10", "M4 18h12", "M14 4v4", "M8 10v4", "M16 16v4"]
   };

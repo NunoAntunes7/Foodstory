@@ -9,9 +9,11 @@ import TarefaCard from "@/components/TarefaCard";
 export default function TarefasEvento({
   pipelineId,
   meuUtilizadorId,
+  titulo = "Tarefas deste evento",
 }: {
   pipelineId: number;
   meuUtilizadorId: number | null;
+  titulo?: string;
 }) {
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
   const [utilizadores, setUtilizadores] = useState<{ id: number; nome: string }[]>([]);
@@ -39,7 +41,7 @@ export default function TarefasEvento({
   return (
     <section className="rounded-xl border border-[#E7E6F0] bg-white p-5">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-sm font-medium">Tarefas deste evento</h2>
+        <h2 className="text-sm font-medium">{titulo}</h2>
         <button type="button" onClick={() => setACriar((v) => !v)} className="text-xs text-brand-500 hover:underline">
           {aCriar ? "Cancelar" : "+ Nova tarefa"}
         </button>
