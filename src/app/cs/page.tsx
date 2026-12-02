@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import CsDocumento from "@/components/CsDocumento";
 import { supabase } from "@/lib/supabaseClient";
 import { abrirEmNovoSeparador } from "@/lib/tabs";
+import { listarAnexos, type Anexo } from "@/lib/csAnexos";
 import { ESTADOS_CS, normalizarConteudo, type CsCabecalho, type CsConteudo } from "@/lib/cs";
 
 type Linha = {
@@ -87,6 +88,7 @@ export default function CsListaPage() {
   const [fCliente, setFCliente] = useState("");
 
   const [doc, setDoc] = useState<{ numero: string; versao: number; estado: string; cabecalho: CsCabecalho; conteudo: CsConteudo } | null>(null);
+  const [anexosDoc, setAnexosDoc] = useState<Anexo[]>([]);
 
   useEffect(() => {
     async function carregar() {
@@ -213,6 +215,7 @@ export default function CsListaPage() {
       return;
     }
     const v: any = data;
+    setAnexosDoc(await listarAnexos(l.pipelineId));
     setDoc({
       numero: l.numero,
       versao: v.versao,
@@ -224,11 +227,22 @@ export default function CsListaPage() {
 
   useEffect(() => {
     if (!doc) return;
-    const t = setTimeout(() => {
+    let cancelado = false;
+    async function imprimir() {
+      const imgs = Array.from(document.querySelectorAll<HTMLImageElement>(".cs-print img"));
+      await Promise.race([
+        Promise.all(imgs.map((i) => (i.complete ? Promise.resolve() : new Promise((r) => { i.onload = r; i.onerror = r; })))),
+        new Promise((r) => setTimeout(r, 8000)),
+      ]);
+      if (cancelado) return;
       window.print();
       setDoc(null);
-    }, 150);
-    return () => clearTimeout(t);
+    }
+    const t = setTimeout(imprimir, 150);
+    return () => {
+      cancelado = true;
+      clearTimeout(t);
+    };
   }, [doc]);
 
   const nSem = linhas.filter((l) => l.estado === SEM_CS).length;
@@ -337,8 +351,8 @@ export default function CsListaPage() {
       </main>
 
       {doc && (
-        <div className="hidden print:block">
-          <CsDocumento {...doc} />
+        <div className="hidden print:block cs-print">
+          <CsDocumento {...doc} anexos={anexosDoc} />
         </div>
       )}
     </>
