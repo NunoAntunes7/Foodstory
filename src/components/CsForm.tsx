@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import CsDocumento from "@/components/CsDocumento";
 import TarefasEvento from "@/components/TarefasEvento";
+import CsAnexos from "@/components/CsAnexos";
+import { listarAnexos, type Anexo } from "@/lib/csAnexos";
 import {
   ESTADOS_CS, FUNCOES_PESSOAL, conteudoInicial, normalizarConteudo,
   type CsCabecalho, type CsConteudo, type Momento, type Pessoal,
@@ -43,6 +45,13 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
   const [versoes, setVersoes] = useState<VersaoResumo[]>([]);
   const [momentosLista, setMomentosLista] = useState<string[]>([]);
   const [paraImprimir, setParaImprimir] = useState<VersaoResumo | null>(null);
+  const [anexosPrint, setAnexosPrint] = useState<Anexo[]>([]);
+
+  // Vai buscar os anexos atuais e só depois abre a impressão.
+  async function pedirImpressao(v: VersaoResumo) {
+    setAnexosPrint(await listarAnexos(pipelineId));
+    setParaImprimir(v);
+  }
 
   const assinatura = (c: CsConteudo, e: string) => JSON.stringify({ c, e });
 
@@ -129,11 +138,23 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
   // Imprimir uma versão: renderiza e abre a janela de impressão (Guardar como PDF).
   useEffect(() => {
     if (!paraImprimir) return;
-    const t = setTimeout(() => {
+    let cancelado = false;
+    async function imprimir() {
+      // espera que as imagens dos anexos estejam carregadas
+      const imgs = Array.from(document.querySelectorAll<HTMLImageElement>(".cs-print img"));
+      await Promise.race([
+        Promise.all(imgs.map((i) => (i.complete ? Promise.resolve() : new Promise((r) => { i.onload = r; i.onerror = r; })))),
+        new Promise((r) => setTimeout(r, 8000)),
+      ]);
+      if (cancelado) return;
       window.print();
       setParaImprimir(null);
-    }, 150);
-    return () => clearTimeout(t);
+    }
+    const t = setTimeout(imprimir, 150);
+    return () => {
+      cancelado = true;
+      clearTimeout(t);
+    };
   }, [paraImprimir]);
 
   function set<K extends keyof CsConteudo>(k: K, v: CsConteudo[K]) {
@@ -234,7 +255,7 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
             <select className="h-10 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm" value={estado} onChange={(e) => { setEstado(e.target.value); setAviso(""); }}>
               {ESTADOS_CS.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-            <button type="button" onClick={() => setParaImprimir({ id: 0, versao: versao || 1, estado, criado_em: "", autor: "", nota: null, cabecalho, conteudo })} className="h-10 rounded-lg border border-[#E7E6F0] bg-white px-4 text-sm hover:border-brand-400">
+            <button type="button" onClick={() => pedirImpressao({ id: 0, versao: versao || 1, estado, criado_em: "", autor: "", nota: null, cabecalho, conteudo })} className="h-10 rounded-lg border border-[#E7E6F0] bg-white px-4 text-sm hover:border-brand-400">
               Imprimir / PDF
             </button>
           </div>
@@ -295,6 +316,8 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
             </div>
           ))}
         </section>
+
+        <CsAnexos pipelineId={pipelineId} meuId={meuId} />
 
         <section className="rounded-xl border border-[#E7E6F0] bg-white p-5 mb-4">
           <div className="flex items-center justify-between mb-3">
@@ -377,7 +400,7 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
                     <span className="text-[#6B6B76]">{quando(v.criado_em)} · {v.autor} · {v.estado}</span>
                     {v.nota && <span className="block text-xs">{v.nota}</span>}
                   </span>
-                  <button type="button" className="text-xs text-brand-500 hover:underline" onClick={() => setParaImprimir(v)}>
+                  <button type="button" className="text-xs text-brand-500 hover:underline" onClick={() => pedirImpressao(v)}>
                     Imprimir / PDF
                   </button>
                 </li>
@@ -387,8 +410,8 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
         )}
       </main>
 
-      <div className="hidden print:block">
-        <CsDocumento {...docParaImprimir} />
+      <div className="hidden print:block cs-print">
+        <CsDocumento {...docParaImprimir} anexos={anexosPrint} />
       </div>
     </>
   );

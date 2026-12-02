@@ -5,9 +5,9 @@ const MARGEM = "15mm";
 // Documento da CS no formato do Word, para impressão / PDF.
 // O cabeçalho (logo) e o rodapé repetem-se em todas as páginas (thead/tfoot).
 export default function CsDocumento({
-  numero, versao, estado, cabecalho: h, conteudo: c,
+  numero, versao, estado, cabecalho: h, conteudo: c, anexos = [],
 }: {
-  numero: string; versao: number; estado: string; cabecalho: CsCabecalho; conteudo: CsConteudo;
+  numero: string; versao: number; estado: string; cabecalho: CsCabecalho; conteudo: CsConteudo; anexos?: { url: string; nome: string }[];
 }) {
   const cel = "border border-black px-1.5 py-[3px] align-top";
   const rot = `${cel} w-[27%]`;
@@ -144,6 +144,14 @@ export default function CsDocumento({
             {bloco("Fardamento", c.fardamento)}
             {bloco("Av's, animação, limpeza e outros serviços", c.avs)}
             {bloco("Observações e outras notas", c.observacoes)}
+
+            {anexos.map((a, i) => (
+              <div key={i} style={{ breakBefore: "page", paddingTop: "2mm" }}>
+                <p className="text-[9px] mb-1">Anexo {i + 1} · {a.nome}</p>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={a.url} alt={a.nome} style={{ width: "100%", maxHeight: "235mm", objectFit: "contain" }} />
+              </div>
+            ))}
           </td>
         </tr>
       </tbody>
