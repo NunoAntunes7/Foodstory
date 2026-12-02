@@ -36,7 +36,7 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
   const [numero, setNumero] = useState("");
   const [versao, setVersao] = useState(0);
   const [estado, setEstado] = useState<string>("Em preparação");
-  const [conteudo, setConteudo] = useState<CsConteudo>(conteudoInicial(""));
+  const [conteudo, setConteudo] = useState<CsConteudo>(conteudoInicial("", ""));
   const [guardado, setGuardado] = useState("");
   const [nota, setNota] = useState("");
   const [versoes, setVersoes] = useState<VersaoResumo[]>([]);
@@ -97,7 +97,7 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
     const { data: cs } = await supabase.from("cs").select("*").eq("pipeline_id", pipelineId).maybeSingle();
     if (cs) {
       const row: any = cs;
-      const c = normalizarConteudo(row.conteudo, cab.cliente_final);
+      const c = normalizarConteudo(row.conteudo, cab.cliente_final, cab.data);
       setCsId(row.id);
       setNumero(row.numero);
       setVersao(row.versao);
@@ -112,11 +112,11 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
       setVersoes(
         (vs ?? []).map((v: any) => ({
           id: v.id, versao: v.versao, estado: v.estado, criado_em: v.criado_em, autor: v.autor?.nome ?? "—",
-          nota: v.nota, cabecalho: v.cabecalho, conteudo: normalizarConteudo(v.conteudo, cab.cliente_final),
+          nota: v.nota, cabecalho: v.cabecalho, conteudo: normalizarConteudo(v.conteudo, cab.cliente_final, cab.data),
         }))
       );
     } else {
-      setConteudo(conteudoInicial(cab.cliente_final));
+      setConteudo(conteudoInicial(cab.cliente_final, cab.data));
     }
     setCarregado(true);
   }, [pipelineId, router]);
@@ -254,6 +254,14 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
           </div>
           <label className={rotulo}>Nome do evento</label>
           <input className={campo} value={conteudo.nome_evento} onChange={(e) => set("nome_evento", e.target.value)} />
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3">
+            <div><label className={rotulo}>Hora do evento</label><input className={campo} value={conteudo.hora_evento} onChange={(e) => set("hora_evento", e.target.value)} placeholder="19h00" /></div>
+            <div className="col-span-2 sm:col-span-3"><label className={rotulo}>Morada</label><input className={campo} value={conteudo.morada} onChange={(e) => set("morada", e.target.value)} /></div>
+            <div><label className={rotulo}>Data de montagem</label><input type="date" className={campo} value={conteudo.data_montagem} onChange={(e) => set("data_montagem", e.target.value)} /></div>
+            <div><label className={rotulo}>Hora de montagem</label><input className={campo} value={conteudo.hora_montagem} onChange={(e) => set("hora_montagem", e.target.value)} placeholder="A confirmar" /></div>
+            <div><label className={rotulo}>Data de desmontagem</label><input type="date" className={campo} value={conteudo.data_desmontagem} onChange={(e) => set("data_desmontagem", e.target.value)} /></div>
+            <div><label className={rotulo}>Hora de desmontagem</label><input className={campo} value={conteudo.hora_desmontagem} onChange={(e) => set("hora_desmontagem", e.target.value)} placeholder="Após o fim do evento" /></div>
+          </div>
         </section>
 
         <section className="rounded-xl border border-[#E7E6F0] bg-white p-5 mb-4">
