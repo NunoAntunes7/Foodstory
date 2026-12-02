@@ -11,27 +11,21 @@ body {
   color: #17171F;
 }
 
-/* Impressão da Comunicação de Serviço (PDF) */
+/* Impressão da Comunicação de Serviço (PDF).
+   Margem 0 no @page esconde o cabeçalho/rodapé do browser (data, URL); as margens ficam no próprio documento. */
 @media print {
   @page {
     size: A4;
-    margin: 24mm 15mm 18mm 15mm;
+    margin: 0;
   }
+  html,
   body {
     background: #fff !important;
   }
-  .cs-print-header {
-    position: fixed;
-    top: -20mm;
-    right: 0;
+  .cs-doc thead {
+    display: table-header-group;
   }
-  .cs-print-footer {
-    position: fixed;
-    bottom: -13mm;
-    left: 0;
-    right: 0;
-    text-align: center;
-    font-size: 9px;
-    color: #9a9aa5;
+  .cs-doc tfoot {
+    display: table-footer-group;
   }
 }
