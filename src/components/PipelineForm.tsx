@@ -352,9 +352,9 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
       .from("tarefas").select("id").eq("pipeline_id", pipelineId).like("titulo", "Criar CS%").limit(1);
     if (existente && existente.length > 0) return;
 
-    const { data: ativos } = await supabase
-      .from("utilizadores").select("id").in("id", form.comerciais).eq("estado_conta", "Ativo");
-    let responsaveis = (ativos ?? []).map((u: any) => u.id as number);
+    // Sempre para a(s) comercial(is) responsável(is) do evento (mesmo sem conta ativa);
+    // só se não houver nenhuma é que fica para quem fez a alteração.
+    let responsaveis = [...form.comerciais];
     if (responsaveis.length === 0 && meuUtilizadorId) responsaveis = [meuUtilizadorId];
     if (responsaveis.length === 0) return;
 
