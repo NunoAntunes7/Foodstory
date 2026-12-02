@@ -35,17 +35,38 @@ export default function HomePage() {
 
       if (utilizador) {
         setNome(utilizador.nome);
-        const { count } = await supabase
-          .from("tarefas")
-          .select("id", { count: "exact", head: true })
-          .eq("responsavel_id", utilizador.id)
-          .not("estado", "in", '("Concluída","Cancelada")');
-        setTarefasPendentes(count ?? 0);
+        const contar = async () => {
+          if (!supabase) return;
+          const { count } = await supabase
+            .from("tarefas")
+            .select("id", { count: "exact", head: true })
+            .eq("responsavel_id", utilizador.id)
+            .not("estado", "in", '("Concluída","Cancelada")');
+          setTarefasPendentes(count ?? 0);
+        };
+        await contar();
+        // Este separador fica aberto enquanto se trabalha noutros: atualiza o número
+        // de tempos a tempos e quando se volta a ele.
+        intervalo = setInterval(contar, 15000);
+        aoVoltar = () => {
+          if (document.visibilityState === "visible") contar();
+        };
+        document.addEventListener("visibilitychange", aoVoltar);
+        window.addEventListener("focus", aoVoltar);
       }
 
       setCarregado(true);
     }
+    let intervalo: ReturnType<typeof setInterval> | undefined;
+    let aoVoltar: (() => void) | undefined;
     load();
+    return () => {
+      if (intervalo) clearInterval(intervalo);
+      if (aoVoltar) {
+        document.removeEventListener("visibilitychange", aoVoltar);
+        window.removeEventListener("focus", aoVoltar);
+      }
+    };
   }, [router]);
 
   async function handleLogout() {
