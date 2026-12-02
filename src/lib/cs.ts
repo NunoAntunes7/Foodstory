@@ -8,6 +8,12 @@ export type Momento = {
 
 export type CsConteudo = {
   nome_evento: string;
+  hora_evento: string;
+  morada: string;
+  data_montagem: string;
+  hora_montagem: string;
+  data_desmontagem: string;
+  hora_desmontagem: string;
   convidados_adultos: string;
   criancas: string;
   staff_cliente: string;
@@ -63,9 +69,11 @@ Fumar:
 Peço que quando vão fumar informem o Chef e não num local com clientes
 Lavar as mãos após fumar`;
 
-export function conteudoInicial(nomeEvento: string): CsConteudo {
+export function conteudoInicial(nomeEvento: string, dataEvento = ""): CsConteudo {
   return {
     nome_evento: nomeEvento,
+    hora_evento: "", morada: "",
+    data_montagem: dataEvento, hora_montagem: "", data_desmontagem: dataEvento, hora_desmontagem: "",
     convidados_adultos: "", criancas: "", staff_cliente: "",
     descricao: "", cronograma: "", fb: "", pacote_bebidas: "", restricoes: "",
     refeicoes_staff_cliente: "", refeicoes_staff_foodstory: "", material: "",
@@ -76,8 +84,15 @@ export function conteudoInicial(nomeEvento: string): CsConteudo {
 }
 
 // Garante todos os campos mesmo em versões antigas/incompletas.
-export function normalizarConteudo(c: any, nomeEvento: string): CsConteudo {
-  return { ...conteudoInicial(nomeEvento), ...(c ?? {}), pessoal: c?.pessoal ?? [], momentos: c?.momentos ?? [] };
+export function normalizarConteudo(c: any, nomeEvento: string, dataEvento = ""): CsConteudo {
+  const base = conteudoInicial(nomeEvento, dataEvento);
+  const guardado = c ?? {};
+  return {
+    ...base,
+    ...guardado,
+    // versões antigas sem estes campos: datas por defeito = data do evento
+    data_montagem: guardado.data_montagem || base.data_montagem,
+    data_desmontagem: guardado.data_desmontagem || base.data_desmontagem, pessoal: c?.pessoal ?? [], momentos: c?.momentos ?? [] };
 }
 
 export function dataLonga(v: string) {
