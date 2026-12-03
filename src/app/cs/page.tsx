@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import CsDocumento from "@/components/CsDocumento";
+import CsPdfPreview from "@/components/CsPdfPreview";
+import { ehTelemovel } from "@/lib/csPdf";
 import { supabase } from "@/lib/supabaseClient";
 import { abrirEmNovoSeparador } from "@/lib/tabs";
 import { listarAnexos, type Anexo } from "@/lib/csAnexos";
@@ -89,6 +91,7 @@ export default function CsListaPage() {
 
   const [doc, setDoc] = useState<{ numero: string; versao: number; estado: string; cabecalho: CsCabecalho; conteudo: CsConteudo } | null>(null);
   const [anexosDoc, setAnexosDoc] = useState<Anexo[]>([]);
+  const [movel, setMovel] = useState(false);
 
   useEffect(() => {
     async function carregar() {
@@ -216,6 +219,7 @@ export default function CsListaPage() {
     }
     const v: any = data;
     setAnexosDoc(await listarAnexos(l.pipelineId));
+    setMovel(ehTelemovel());
     setDoc({
       numero: l.numero,
       versao: v.versao,
@@ -226,7 +230,7 @@ export default function CsListaPage() {
   }
 
   useEffect(() => {
-    if (!doc) return;
+    if (!doc || movel) return;
     let cancelado = false;
     async function imprimir() {
       const imgs = Array.from(document.querySelectorAll<HTMLImageElement>(".cs-print img"));
@@ -243,7 +247,7 @@ export default function CsListaPage() {
       cancelado = true;
       clearTimeout(t);
     };
-  }, [doc]);
+  }, [doc, movel]);
 
   const nSem = linhas.filter((l) => l.estado === SEM_CS).length;
 
@@ -350,11 +354,12 @@ export default function CsListaPage() {
         </div>
       </main>
 
-      {doc && (
+      {doc && !movel && (
         <div className="hidden print:block cs-print">
           <CsDocumento {...doc} anexos={anexosDoc} />
         </div>
       )}
+      {doc && movel && <CsPdfPreview doc={doc} anexos={anexosDoc} onFechar={() => setDoc(null)} />}
     </>
   );
 }
