@@ -35,12 +35,16 @@ export default function HomePage() {
 
       if (utilizador) {
         setNome(utilizador.nome);
+        const { data: g } = await supabase.from("utilizadores").select("grupo").eq("id", utilizador.id).maybeSingle();
+        const grupo: string | null = (g as any)?.grupo ?? null;
         const contar = async () => {
           if (!supabase) return;
+          // as minhas + as do meu departamento que ainda ninguém assumiu
+          const dep = grupo ? `,and(responsavel_id.is.null,departamento.eq.${grupo})` : "";
           const { count } = await supabase
             .from("tarefas")
             .select("id", { count: "exact", head: true })
-            .eq("responsavel_id", utilizador.id)
+            .or(`responsavel_id.eq.${utilizador.id}${dep}`)
             .not("estado", "in", '("Concluída","Cancelada")');
           setTarefasPendentes(count ?? 0);
         };
