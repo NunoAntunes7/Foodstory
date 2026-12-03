@@ -165,7 +165,7 @@ export default function CalendarioPage() {
       const { data: tarefas, error: erroTarefas } = await supabase
         .from("tarefas")
         .select(
-          `id, titulo, prazo, estado, pipeline_id,
+          `id, titulo, prazo, estado, pipeline_id, departamento,
            responsavel:utilizadores!tarefas_responsavel_id_fkey(nome)`
         )
         .neq("estado", "Cancelada")
@@ -201,7 +201,7 @@ export default function CalendarioPage() {
           tipo: "tarefa",
           dia: String(t.prazo).slice(0, 10),
           titulo: t.titulo,
-          detalhe: resp ? `Para ${resp}` : "",
+          detalhe: resp ? `Para ${resp}` : (t as any).departamento ? `Para Departamento ${(t as any).departamento}` : "",
           pessoas: resp ? [resp] : [],
           link: t.pipeline_id ? `/pipeline/${t.pipeline_id}/editar` : undefined,
           concluida: t.estado === "Concluída"
