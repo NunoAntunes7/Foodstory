@@ -7,7 +7,7 @@ import { enviarFoto, urlsAssinadas, type Armazem, type Artigo, type Categoria, t
 const campo = "h-9 w-full rounded-lg border border-[#E7E6F0] bg-white px-2 text-sm";
 
 export default function ArtigoForm({
-  artigo, categoria, subgrupos, armazens, empresas, stockInicial, onGuardado, onFechar,
+  artigo, categoria, subgrupos, armazens, empresas, stockInicial, minInicial, onGuardado, onFechar,
 }: {
   artigo: Artigo | null; // null = novo
   categoria: Categoria;
@@ -15,6 +15,7 @@ export default function ArtigoForm({
   armazens: Armazem[];
   empresas: Empresa[];
   stockInicial: Record<number, number>;
+  minInicial: Record<number, number>;
   onGuardado: () => void;
   onFechar: () => void;
 }) {
@@ -28,6 +29,11 @@ export default function ArtigoForm({
   const [stock, setStock] = useState<Record<number, string>>(
     Object.fromEntries(armazens.map((a) => [a.id, String(stockInicial[a.id] ?? 0)]))
   );
+  const [minimo, setMinimo] = useState<Record<number, string>>(
+    Object.fromEntries(armazens.map((a) => [a.id, String(minInicial[a.id] ?? 0)]))
+  );
+  const [unidade, setUnidade] = useState(artigo?.unidade ?? "");
+  const [preco, setPreco] = useState(artigo?.preco_unitario != null ? String(artigo.preco_unitario) : "");
   const [ficheiro, setFicheiro] = useState<File | null>(null);
   const [previa, setPrevia] = useState<string>("");
   const [aGuardar, setAGuardar] = useState(false);
@@ -56,6 +62,8 @@ export default function ArtigoForm({
       const dados = {
         nome: nome.trim(), subgrupo_id: subId ? Number(subId) : null, colecao: colecao.trim() || null,
         material: material.trim() || null, cor: cor.trim() || null, notas: notas.trim() || null, ativo,
+        unidade: unidade.trim() || null,
+        preco_unitario: preco.trim() === "" ? null : Number(preco.replace(",", ".")) || 0,
       };
       let id = artigo?.id ?? 0;
       let codigo = artigo?.codigo ?? "";
@@ -74,7 +82,8 @@ export default function ArtigoForm({
         id = (data as any).id;
       }
       const linhas = armazens.map((a) => ({
-        artigo_id: id, armazem_id: a.id, quantidade: Number(String(stock[a.id]).replace(",", ".")) || 0, atualizado_em: new Date().toISOString(),
+        artigo_id: id, armazem_id: a.id, quantidade: Number(String(stock[a.id]).replace(",", ".")) || 0,
+        stock_minimo: Number(String(minimo[a.id]).replace(",", ".")) || 0, atualizado_em: new Date().toISOString(),
       }));
       const { error: e2 } = await supabase.from("inv_stock").upsert(linhas, { onConflict: "artigo_id,armazem_id" });
       if (e2) throw new Error(e2.message);
@@ -130,18 +139,29 @@ export default function ArtigoForm({
           <label className="text-xs text-[#6B6B76]">Cor
             <input className={campo} value={cor} onChange={(e) => setCor(e.target.value)} />
           </label>
+          <label className="text-xs text-[#6B6B76]">Unidade
+            <input className={campo} value={unidade} onChange={(e) => setUnidade(e.target.value)} placeholder="ex.: 1 kg, cx, un" />
+          </label>
+          <label className="text-xs text-[#6B6B76]">Preço unitário (€)
+            <input className={campo} inputMode="decimal" value={preco} onChange={(e) => setPreco(e.target.value)} />
+          </label>
           <label className="col-span-2 text-xs text-[#6B6B76]">Notas
             <input className={campo} value={notas} onChange={(e) => setNotas(e.target.value)} />
           </label>
         </div>
 
-        <p className="text-xs font-medium mb-1">Stock por armazém</p>
-        <div className="grid grid-cols-2 gap-2 mb-3">
-          {armazens.filter((a) => a.ativo || (stockInicial[a.id] ?? 0) > 0).map((a) => (
-            <label key={a.id} className="text-xs text-[#6B6B76]">
-              {empresas.find((e) => e.id === a.empresa_id)?.nome} — {a.nome}
-              <input className={campo} inputMode="decimal" value={stock[a.id] ?? "0"} onChange={(e) => setStock({ ...stock, [a.id]: e.target.value })} />
-            </label>
+        <p className="text-xs font-medium mb-1">Stock e stock mínimo por armazém</p>
+        <div className="grid grid-cols-1 gap-2 mb-3">
+          {armazens.filter((a) => a.ativo || (stockInicial[a.id] ?? 0) > 0 || (minInicial[a.id] ?? 0) > 0).map((a) => (
+            <div key={a.id} className="grid grid-cols-[1fr_90px_90px] gap-2 items-end text-xs text-[#6B6B76]">
+              <span className="pb-2">{empresas.find((e) => e.id === a.empresa_id)?.nome} — {a.nome}</span>
+              <label>Stock
+                <input className={campo} inputMode="decimal" value={stock[a.id] ?? "0"} onChange={(e) => setStock({ ...stock, [a.id]: e.target.value })} />
+              </label>
+              <label>Mínimo
+                <input className={campo} inputMode="decimal" value={minimo[a.id] ?? "0"} onChange={(e) => setMinimo({ ...minimo, [a.id]: e.target.value })} />
+              </label>
+            </div>
           ))}
         </div>
 
