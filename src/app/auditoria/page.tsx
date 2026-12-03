@@ -1,5 +1,6 @@
 "use client";
 
+import { gruposDe } from "@/lib/grupos";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
@@ -71,8 +72,8 @@ export default function AuditoriaPage() {
       if (!supabase) return;
       const { data: sessao } = await supabase.auth.getSession();
       if (!sessao.session) return router.push("/login");
-      const { data: eu } = await supabase.from("utilizadores").select("grupo").eq("auth_user_id", sessao.session.user.id).maybeSingle();
-      const ok = (eu as any)?.grupo === "Direção";
+      const { data: eu } = await supabase.from("utilizadores").select("grupos, grupo").eq("auth_user_id", sessao.session.user.id).maybeSingle();
+      const ok = gruposDe(eu as any).includes("Direção");
       setDirecao(ok);
       if (ok) {
         const { data: u } = await supabase.from("utilizadores").select("id, nome").order("nome");
