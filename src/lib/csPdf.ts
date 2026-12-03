@@ -41,7 +41,7 @@ export async function gerarPdf(raiz: HTMLElement): Promise<PdfGerado> {
   const topo = corpo.getBoundingClientRect().top;
   const fins = new Set<number>();
   corpo.querySelectorAll<HTMLElement>("h1, section, p, table.break-inside-avoid, tr").forEach((el) => {
-    if (el.tagName === "TR" && el.closest(".break-inside-avoid")) return;
+    if (el.tagName === "TR" && el.parentElement?.closest(".break-inside-avoid")) return;
     fins.add(Math.round(el.getBoundingClientRect().bottom - topo));
   });
   const fins_ord = Array.from(fins).sort((a, b) => a - b);

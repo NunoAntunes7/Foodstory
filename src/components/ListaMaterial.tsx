@@ -10,11 +10,14 @@ import {
 } from "@/lib/material";
 import { gruposDe } from "@/lib/grupos";
 import HistoricoRegisto from "@/components/HistoricoRegisto";
+import MaterialDocumento, { type GrupoMaterial } from "@/components/MaterialDocumento";
+import CsPdfPreview from "@/components/CsPdfPreview";
+import { ehTelemovel } from "@/lib/csPdf";
 
 type Art = { id: number; codigo: string; nome: string; categoria_id: number; subgrupo_id: number | null; thumb_path: string | null; unidade: string | null; unidade_alt: string | null; qtd_por_alt: number | null; ativo: boolean };
 type Cat = { id: number; nome: string };
 type Emp = { id: number; nome: string };
-type Evento = { id: number; data: string; empresa: string | null; fonte: string; n_pax: number | null; status: string; cliente: string };
+type Evento = { id: number; data: string; empresa: string | null; tipo: string; local: string; fonte: string; n_pax: number | null; status: string; cliente: string };
 
 const inp = "h-9 rounded-lg border border-[#E4E4E0] bg-white px-2 text-sm";
 
@@ -37,6 +40,8 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
   const [catSel, setCatSel] = useState<string>(CATEGORIAS_MATERIAL[0]);
   const [pesquisa, setPesquisa] = useState("");
   const [qtdNova, setQtdNova] = useState<Record<number, string>>({});
+  const [imprimir, setImprimir] = useState(false); // abre a impressão (PC)
+  const [previaPdf, setPreviaPdf] = useState(false); // pré-visualização com Partilhar (telemóvel)
   const [pedir, setPedir] = useState<{ itemId: number; origem: string; qtd: string } | null>(null);
 
   const podeEditar = grupos.includes("Operações") || grupos.includes("Direção");
@@ -54,12 +59,12 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
 
       const { data: ev, error: eev } = await supabase
         .from("pipeline")
-        .select("id, data, empresa, n_pax, status, cat_espaco:categorias_espaco(nome), cliente_final:clientes!pipeline_cliente_final_id_fkey(nome)")
+        .select("id, data, empresa, n_pax, status, tipo_servico, espaco, cat_espaco:categorias_espaco(nome), cliente_final:clientes!pipeline_cliente_final_id_fkey(nome)")
         .eq("id", pipelineId).single();
       if (eev || !ev) throw new Error(eev?.message ?? "Evento não encontrado.");
       const e: any = ev;
       const dia = String(e.data).slice(0, 10);
-      setEvento({ id: e.id, data: dia, empresa: e.empresa, fonte: fonteDoEvento(e.empresa, e.cat_espaco?.nome), n_pax: e.n_pax, status: e.status, cliente: e.cliente_final?.nome ?? "Evento" });
+      setEvento({ id: e.id, data: dia, empresa: e.empresa, tipo: e.tipo_servico ?? "", local: e.espaco ?? "", fonte: fonteDoEvento(e.empresa, e.cat_espaco?.nome), n_pax: e.n_pax, status: e.status, cliente: e.cliente_final?.nome ?? "Evento" });
 
       const [emps, cats, arts, armazens, st] = await Promise.all([
         lerTudo<Emp>("inv_empresas", "id, nome", "id"),
@@ -268,6 +273,46 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [itens, artPorId, categorias]);
 
+  // Só artigos com quantidade, por categoria, para o documento impresso.
+  const gruposImpressao: GrupoMaterial[] = useMemo(
+    () =>
+      itensPorCat.map(([cat, lista]) => ({
+        categoria: cat,
+        linhas: lista
+          .filter((i) => i.quantidade > 0)
+          .map((i) => {
+            const a = artPorId.get(i.artigo_id);
+            return {
+              nome: a?.nome ?? "—", codigo: a?.codigo ?? "", qtd: i.quantidade,
+              foto: a?.thumb_path ? urls[a.thumb_path] ?? null : null,
+              unidade_alt: a?.unidade_alt ?? null, qtd_por_alt: a?.qtd_por_alt ?? null,
+            };
+          }),
+      })).filter((g) => g.linhas.length > 0),
+    [itensPorCat, artPorId, urls]
+  );
+
+  function pedirImpressao() {
+    if (ehTelemovel()) setPreviaPdf(true);
+    else setImprimir(true);
+  }
+
+  useEffect(() => {
+    if (!imprimir) return;
+    let cancelado = false;
+    (async () => {
+      const imgs = Array.from(document.querySelectorAll<HTMLImageElement>(".cs-print img"));
+      await Promise.race([
+        Promise.all(imgs.map((i) => (i.complete ? Promise.resolve() : new Promise((r) => { i.onload = r; i.onerror = r; })))),
+        new Promise((r) => setTimeout(r, 8000)),
+      ]);
+      if (cancelado) return;
+      window.print();
+      setImprimir(false);
+    })();
+    return () => { cancelado = true; };
+  }, [imprimir]);
+
   // miniaturas das linhas visíveis
   useEffect(() => {
     const caminhos = [...itens.map((i) => artPorId.get(i.artigo_id)?.thumb_path), ...candidatos.map((a) => a.thumb_path)].filter((p): p is string => !!p && !urls[p]);
@@ -290,13 +335,22 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
   );
 
   return (
-    <main className="max-w-5xl mx-auto px-4 py-6">
+    <>
+    <main className="max-w-5xl mx-auto px-4 py-6 print:hidden">
       <a href={`/pipeline/${pipelineId}/editar`} className="text-xs text-[#6B6B6B] hover:underline">← Evento</a>
       <div className="flex items-start justify-between flex-wrap gap-3 mt-1 mb-1">
         <h1 className="text-xl font-medium">Lista de Material · {evento.cliente}</h1>
         <a href={`/material?dia=${evento.data}&fonte=${encodeURIComponent(evento.fonte)}`} className="h-9 rounded-lg border border-[#E4E4E0] bg-white text-sm px-3 flex items-center hover:border-brand-400">
           Ver semana
         </a>
+        <button
+          onClick={pedirImpressao}
+          disabled={gruposImpressao.length === 0}
+          className="h-9 rounded-lg bg-brand-500 text-white text-sm font-medium px-4 hover:bg-brand-600 disabled:opacity-50"
+          title={gruposImpressao.length === 0 ? "Reserva material para poder imprimir" : "Imprimir ou guardar em PDF só os artigos com quantidade"}
+        >
+          Imprimir lista
+        </button>
         {listaId && <HistoricoRegisto tabela="lista_material" registoId={listaId} />}
       </div>
       <p className="text-sm text-[#6B6B6B] mb-4">
@@ -434,5 +488,28 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
         </section>
       )}
     </main>
+
+      <div className="hidden print:block cs-print">
+        <MaterialDocumento
+          cliente={evento.cliente} pax={evento.n_pax} local={evento.local} data={evento.data}
+          tipologia={evento.tipo} empresa={evento.fonte} grupos={gruposImpressao}
+        />
+      </div>
+      {previaPdf && (
+        <CsPdfPreview
+          doc={{ numero: "", versao: 0, estado: "", cabecalho: null as any, conteudo: null as any }}
+          anexos={[]}
+          titulo={`Lista de Material · ${evento.cliente}`}
+          nomeFicheiro={`Lista_Material_${evento.cliente.replace(/[^\w-]+/g, "-")}_${evento.data}.pdf`}
+          documento={
+            <MaterialDocumento
+              cliente={evento.cliente} pax={evento.n_pax} local={evento.local} data={evento.data}
+              tipologia={evento.tipo} empresa={evento.fonte} grupos={gruposImpressao}
+            />
+          }
+          onFechar={() => setPreviaPdf(false)}
+        />
+      )}
+    </>
   );
 }

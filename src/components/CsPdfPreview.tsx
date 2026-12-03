@@ -8,12 +8,18 @@ import type { CsCabecalho, CsConteudo } from "@/lib/cs";
 type Doc = { numero: string; versao: number; estado: string; cabecalho: CsCabecalho; conteudo: CsConteudo };
 
 // Pré-visualização do PDF da CS (para o telemóvel): ver as páginas, partilhar (WhatsApp, e-mail…) ou descarregar.
-export default function CsPdfPreview({ doc, anexos, onFechar }: { doc: Doc; anexos: { url: string; nome: string }[]; onFechar: () => void }) {
+export default function CsPdfPreview({
+  doc, anexos, onFechar, documento, titulo, nomeFicheiro,
+}: {
+  doc: Doc; anexos: { url: string; nome: string }[]; onFechar: () => void;
+  documento?: React.ReactNode; titulo?: string; nomeFicheiro?: string; // para outros documentos além da CS
+}) {
   const raiz = useRef<HTMLDivElement>(null);
   const [pdf, setPdf] = useState<PdfGerado | null>(null);
   const [erro, setErro] = useState("");
   const [podePartilhar, setPodePartilhar] = useState(false);
-  const nome = `CS_${doc.numero.replace(/[^\w-]+/g, "-")}_V${doc.versao}.pdf`;
+  const nome = nomeFicheiro ?? `CS_${doc.numero.replace(/[^\w-]+/g, "-")}_V${doc.versao}.pdf`;
+  const tituloDoc = titulo ?? `CS ${doc.numero} · V${doc.versao}`;
 
   useEffect(() => {
     let cancelado = false;
@@ -46,9 +52,9 @@ export default function CsPdfPreview({ doc, anexos, onFechar }: { doc: Doc; anex
   return (
     <div className="fixed inset-0 z-[80] bg-[#2b2b2b] flex flex-col">
       <div className="flex items-center gap-2 p-3 bg-white border-b border-[#E4E4E0] flex-wrap">
-        <p className="text-sm font-medium flex-1 min-w-[8rem]">CS {doc.numero} · V{doc.versao}</p>
+        <p className="text-sm font-medium flex-1 min-w-[8rem]">{tituloDoc}</p>
         {pdf && podePartilhar && (
-          <button onClick={() => partilhar(pdf.blob, nome, `CS ${doc.numero} V${doc.versao}`)} className="h-9 rounded-lg bg-brand-500 text-white text-sm font-medium px-4">
+          <button onClick={() => partilhar(pdf.blob, nome, tituloDoc)} className="h-9 rounded-lg bg-brand-500 text-white text-sm font-medium px-4">
             Partilhar
           </button>
         )}
@@ -74,7 +80,7 @@ export default function CsPdfPreview({ doc, anexos, onFechar }: { doc: Doc; anex
 
       {/* Documento fora do ecrã, na largura de uma folha A4, de onde se gera o PDF. */}
       <div ref={raiz} style={{ position: "fixed", left: -10000, top: 0, width: 794, background: "#fff" }} aria-hidden>
-        <CsDocumento {...doc} anexos={anexos} />
+        {documento ?? <CsDocumento {...doc} anexos={anexos} />}
       </div>
     </div>
   );
