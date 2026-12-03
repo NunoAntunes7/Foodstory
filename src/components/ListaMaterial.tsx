@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { formatarQtd, lerQtd, lerTudo, norm, urlsAssinadas } from "@/lib/inventario";
 import {
-  CATEGORIAS_MATERIAL, aprovado, consumoEmpresa, diaPt, fmtQ, inicioSemana, pendente,
+  CATEGORIAS_MATERIAL, aprovado, armazemNaFonte, consumoEmpresa, diaPt, fonteDoEvento, FONTES, fmtQ, inicioSemana, pendente,
   type Emprestimo, type EventoSemana, type Item,
 } from "@/lib/material";
 import { gruposDe } from "@/lib/grupos";
@@ -14,7 +14,7 @@ import HistoricoRegisto from "@/components/HistoricoRegisto";
 type Art = { id: number; codigo: string; nome: string; categoria_id: number; subgrupo_id: number | null; thumb_path: string | null; unidade: string | null; unidade_alt: string | null; qtd_por_alt: number | null; ativo: boolean };
 type Cat = { id: number; nome: string };
 type Emp = { id: number; nome: string };
-type Evento = { id: number; data: string; empresa: string | null; n_pax: number | null; status: string; cliente: string };
+type Evento = { id: number; data: string; empresa: string | null; fonte: string; n_pax: number | null; status: string; cliente: string };
 
 const inp = "h-9 rounded-lg border border-[#E7E6F0] bg-white px-2 text-sm";
 
@@ -28,6 +28,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
   const [empresas, setEmpresas] = useState<Emp[]>([]);
   const [categorias, setCategorias] = useState<Cat[]>([]);
   const [artigos, setArtigos] = useState<Art[]>([]);
+  const [stockF, setStockF] = useState<Record<number, Record<string, number>>>({}); // artigo -> fonte -> qtd
   const [stock, setStock] = useState<Record<number, Record<number, number>>>({}); // artigo -> empresa -> qtd
   const [listaId, setListaId] = useState<number | null>(null);
   const [itens, setItens] = useState<Item[]>([]);
@@ -53,18 +54,18 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
 
       const { data: ev, error: eev } = await supabase
         .from("pipeline")
-        .select("id, data, empresa, n_pax, status, cliente_final:clientes!pipeline_cliente_final_id_fkey(nome)")
+        .select("id, data, empresa, n_pax, status, cat_espaco:categorias_espaco(nome), cliente_final:clientes!pipeline_cliente_final_id_fkey(nome)")
         .eq("id", pipelineId).single();
       if (eev || !ev) throw new Error(eev?.message ?? "Evento não encontrado.");
       const e: any = ev;
       const dia = String(e.data).slice(0, 10);
-      setEvento({ id: e.id, data: dia, empresa: e.empresa, n_pax: e.n_pax, status: e.status, cliente: e.cliente_final?.nome ?? "Evento" });
+      setEvento({ id: e.id, data: dia, empresa: e.empresa, fonte: fonteDoEvento(e.empresa, e.cat_espaco?.nome), n_pax: e.n_pax, status: e.status, cliente: e.cliente_final?.nome ?? "Evento" });
 
       const [emps, cats, arts, armazens, st] = await Promise.all([
         lerTudo<Emp>("inv_empresas", "id, nome", "id"),
         lerTudo<Cat>("inv_categorias", "id, nome", "id"),
         lerTudo<Art>("inv_artigos", "id, codigo, nome, categoria_id, subgrupo_id, thumb_path, unidade, unidade_alt, qtd_por_alt, ativo", "id"),
-        lerTudo<{ id: number; empresa_id: number; ativo: boolean }>("inv_armazens", "id, empresa_id, ativo", "id"),
+        lerTudo<{ id: number; empresa_id: number; nome: string; ativo: boolean }>("inv_armazens", "id, empresa_id, nome, ativo", "id"),
         lerTudo<{ artigo_id: number; armazem_id: number; quantidade: number }>("inv_stock", "artigo_id, armazem_id, quantidade", "artigo_id"),
       ]);
       setEmpresas(emps);
@@ -77,6 +78,17 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
         if (emp) ((m[r.artigo_id] ??= {})[emp] = (m[r.artigo_id]?.[emp] ?? 0) + Number(r.quantidade));
       });
       setStock(m);
+      const mf: Record<number, Record<string, number>> = {};
+      const arm = new Map(armazens.filter((a) => a.ativo).map((a) => [a.id, a]));
+      st.forEach((r) => {
+        const a = arm.get(r.armazem_id);
+        const en = emps.find((x) => x.id === a?.empresa_id)?.nome;
+        if (!a || !en) return;
+        FONTES.forEach((f) => {
+          if (armazemNaFonte(f, en, a.nome)) (mf[r.artigo_id] ??= {})[f] = (mf[r.artigo_id]?.[f] ?? 0) + Number(r.quantidade);
+        });
+      });
+      setStockF(mf);
 
       const sel = "id, pipeline_id, lista_material_itens(id, lista_id, artigo_id, quantidade, nota, lista_material_emprestimos(id, item_id, empresa_origem_id, quantidade, estado, pedido_em))";
       const mapItem = (i: any): Item => ({
@@ -92,7 +104,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
       const { ini, fim } = inicioSemana(dia);
       const { data: evs } = await supabase
         .from("pipeline")
-        .select("id, data, empresa, cliente_final:clientes!pipeline_cliente_final_id_fkey(nome)")
+        .select("id, data, empresa, cat_espaco:categorias_espaco(nome), cliente_final:clientes!pipeline_cliente_final_id_fkey(nome)")
         .gte("data", ini).lte("data", fim).neq("id", pipelineId);
       const evMap = new Map((evs ?? []).map((x: any) => [x.id as number, x]));
       const ids = Array.from(evMap.keys());
@@ -103,7 +115,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
           const x: any = evMap.get(l.pipeline_id);
           outros.push({
             pipeline_id: l.pipeline_id, dia: String(x.data).slice(0, 10),
-            empresa_id: emps.find((p) => p.nome === x.empresa)?.id ?? null,
+            fonte: fonteDoEvento(x.empresa, x.cat_espaco?.nome),
             cliente: x.cliente_final?.nome ?? "Evento", itens: (l.lista_material_itens ?? []).map(mapItem),
           });
         });
@@ -126,13 +138,13 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
   // Reservas de outros eventos para um artigo, na empresa do evento.
   const reservasOutros = useCallback(
     (artigoId: number) => {
-      const E = empresaEvento?.id;
+      const E = evento?.fonte;
       const dia: { cliente: string; dia: string; qtd: number }[] = [];
       const sem: { cliente: string; dia: string; qtd: number }[] = [];
       if (!E || !evento) return { dia, sem, totalDia: 0, totalSemana: 0 };
       semana.forEach((ev) => {
         ev.itens.filter((i) => i.artigo_id === artigoId).forEach((i) => {
-          const q = consumoEmpresa(ev, i, E);
+          const q = consumoEmpresa(ev, i, E, (id) => empresas.find((x) => x.id === id)?.nome ?? "");
           if (q <= 0) return;
           (ev.dia === evento.data ? dia : sem).push({ cliente: ev.cliente, dia: ev.dia, qtd: q });
         });
@@ -140,10 +152,12 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
       const soma = (l: { qtd: number }[]) => l.reduce((s, x) => s + x.qtd, 0);
       return { dia, sem, totalDia: soma(dia), totalSemana: soma(sem) };
     },
-    [semana, empresaEvento, evento]
+    [semana, empresas, evento]
   );
 
   const stockEmpresa = (artigoId: number, empresaId?: number) => (empresaId ? stock[artigoId]?.[empresaId] ?? 0 : 0);
+  // stock da "fonte" do evento: Foodstory (sem CCB), CCB, Vandelli ou Regium
+  const stockFonte = (artigoId: number) => (evento ? stockF[artigoId]?.[evento.fonte] ?? 0 : 0);
 
   async function garantirLista(): Promise<number | null> {
     if (listaId) return listaId;
@@ -262,8 +276,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
   }, [itens, candidatos, artPorId]);
 
   const nFaltas = itens.filter((i) => {
-    const E = empresaEvento?.id;
-    const disp = stockEmpresa(i.artigo_id, E) - reservasOutros(i.artigo_id).totalDia;
+    const disp = stockFonte(i.artigo_id) - reservasOutros(i.artigo_id).totalDia;
     return Math.max(0, i.quantidade - aprovado(i)) > disp;
   }).length;
 
@@ -281,14 +294,14 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
       <a href={`/pipeline/${pipelineId}/editar`} className="text-xs text-[#6B6B76] hover:underline">← Evento</a>
       <div className="flex items-start justify-between flex-wrap gap-3 mt-1 mb-1">
         <h1 className="text-xl font-medium">Lista de Material · {evento.cliente}</h1>
-        <a href={`/material?dia=${evento.data}&empresa=${encodeURIComponent(evento.empresa ?? "")}`} className="h-9 rounded-lg border border-[#E7E6F0] bg-white text-sm px-3 flex items-center hover:border-brand-400">
+        <a href={`/material?dia=${evento.data}&fonte=${encodeURIComponent(evento.fonte)}`} className="h-9 rounded-lg border border-[#E7E6F0] bg-white text-sm px-3 flex items-center hover:border-brand-400">
           Ver semana
         </a>
         {listaId && <HistoricoRegisto tabela="lista_material" registoId={listaId} />}
       </div>
       <p className="text-sm text-[#6B6B76] mb-4">
-        {diaPt(evento.data)} · {evento.n_pax ?? "—"} pax · {evento.empresa ?? "sem empresa"} · stock da empresa{" "}
-        <b>{evento.empresa ?? "—"}</b>. Semana {diaPt(inicioSemana(evento.data).ini)} a {diaPt(inicioSemana(evento.data).fim)}.
+        {diaPt(evento.data)} · {evento.n_pax ?? "—"} pax · {evento.empresa ?? "sem empresa"} · stock de{" "}
+        <b>{evento.fonte || "—"}</b>. Semana {diaPt(inicioSemana(evento.data).ini)} a {diaPt(inicioSemana(evento.data).fim)}.
       </p>
       {!empresaEvento && <p className="text-sm text-red-600 mb-3">Este evento não tem Empresa definida; sem ela não se consegue comparar com o stock.</p>}
       {!podeEditar && <p className="text-xs rounded-lg bg-[#F7F7FB] px-3 py-2 mb-3">Só Operações e Direção podem alterar esta lista.</p>}
@@ -307,7 +320,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
             {lista.map((i) => {
               const a = artPorId.get(i.artigo_id);
               const E = empresaEvento?.id;
-              const st = stockEmpresa(i.artigo_id, E);
+              const st = stockFonte(i.artigo_id);
               const r = reservasOutros(i.artigo_id);
               const disp = st - r.totalDia;
               const precisa = Math.max(0, i.quantidade - aprovado(i));
@@ -321,7 +334,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
                       <p className="text-sm font-medium">{a?.nome}</p>
                       <p className="text-xs text-[#6B6B76]">{a?.codigo}{a?.unidade ? ` · ${a.unidade}` : ""}</p>
                       <p className="text-xs mt-1">
-                        Stock {evento.empresa}: <b>{formatarQtd(st, a)}</b> · reservado outros eventos (dia): <b>{fmtQ(r.totalDia)}</b> · disponível: <b className={disp < 0 ? "text-red-600" : ""}>{formatarQtd(disp, a)}</b>
+                        Stock {evento.fonte}: <b>{formatarQtd(st, a)}</b> · reservado outros eventos (dia): <b>{fmtQ(r.totalDia)}</b> · disponível: <b className={disp < 0 ? "text-red-600" : ""}>{formatarQtd(disp, a)}</b>
                         {r.totalSemana > 0 && <> · reservado noutros dias da semana: <b>{fmtQ(r.totalSemana)}</b></>}
                       </p>
                       {[...r.dia, ...r.sem].length > 0 && (
@@ -403,14 +416,13 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
           <input className={`${inp} w-72 mb-2`} placeholder="Pesquisar artigo" value={pesquisa} onChange={(e) => setPesquisa(e.target.value)} />
           <div className="divide-y divide-[#F1F0F7] max-h-[50vh] overflow-auto">
             {candidatos.map((a) => {
-              const E = empresaEvento?.id;
-              const disp = stockEmpresa(a.id, E) - reservasOutros(a.id).totalDia;
+              const disp = stockFonte(a.id) - reservasOutros(a.id).totalDia;
               return (
                 <div key={a.id} className="flex items-center gap-3 py-2">
                   {thumb(a)}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm">{a.nome}</p>
-                    <p className="text-xs text-[#6B6B76]">{a.codigo} · stock {evento.empresa}: {formatarQtd(stockEmpresa(a.id, E), a)} · disponível no dia: {formatarQtd(disp, a)}</p>
+                    <p className="text-xs text-[#6B6B76]">{a.codigo} · stock {evento.fonte}: {formatarQtd(stockFonte(a.id), a)} · disponível no dia: {formatarQtd(disp, a)}</p>
                   </div>
                   <input className={`${inp} w-20 text-right`} inputMode="text" placeholder={a.unidade_alt ? `Qtd ou ex. 2 ${a.unidade_alt}` : "Qtd"} value={qtdNova[a.id] ?? ""} onChange={(e) => setQtdNova({ ...qtdNova, [a.id]: e.target.value })} />
                   <button onClick={() => adicionar(a)} className="h-9 rounded-lg bg-brand-500 text-white text-sm font-medium px-3 hover:bg-brand-600">Reservar</button>
