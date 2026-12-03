@@ -1,0 +1,364 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabaseClient";
+import { lerTudo, norm, urlsAssinadas } from "@/lib/inventario";
+import { CATEGORIAS_MATERIAL, diaPt, fmtQ, inicioSemana } from "@/lib/material";
+import { gruposDe } from "@/lib/grupos";
+
+type Art = { id: number; codigo: string; nome: string; categoria_id: number; subgrupo_id: number | null; thumb_path: string | null; unidade: string | null; ativo: boolean };
+type Ev = { id: number; data: string; status: string; cliente: string; pax: number | null; listaId: number | null };
+type Emprestimo = { quantidade: number; estado: string; empresa_origem_id: number };
+type Cel = { itemId: number; qtd: number; recebido: number }; // recebido = aprovado de outras empresas
+
+const inp = "h-8 rounded border border-[#E7E6F0] bg-white px-1 text-sm text-right";
+const EMPRESAS = ["Foodstory", "Vandelli", "Regium"];
+
+function somarDias(dia: string, n: number) {
+  const d = new Date(`${dia}T12:00:00`);
+  d.setDate(d.getDate() + n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+const hojeISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+const DIAS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
+
+export default function MaterialSemanaPage() {
+  const router = useRouter();
+  const [carregado, setCarregado] = useState(false);
+  const [erro, setErro] = useState("");
+  const [meuId, setMeuId] = useState<number | null>(null);
+  const [grupos, setGrupos] = useState<string[]>([]);
+  const [empresa, setEmpresa] = useState<string>("Foodstory");
+  const [dia, setDia] = useState<string>(hojeISO());
+  const [incluirNaoGanhos, setIncluirNaoGanhos] = useState(false);
+  const [empresas, setEmpresas] = useState<{ id: number; nome: string }[]>([]);
+  const [categorias, setCategorias] = useState<{ id: number; nome: string }[]>([]);
+  const [artigos, setArtigos] = useState<Art[]>([]);
+  const [stockEmp, setStockEmp] = useState<Record<number, Record<number, number>>>({});
+  const [eventos, setEventos] = useState<Ev[]>([]);
+  const [celulas, setCelulas] = useState<Record<string, Cel>>({}); // `${pipelineId}:${artigoId}`
+  const [saidas, setSaidas] = useState<{ dia: string; artigo_id: number; qtd: number }[]>([]); // empréstimos desta empresa a outras
+  const [rascunho, setRascunho] = useState<Record<string, string>>({});
+  const [catSel, setCatSel] = useState<string>(CATEGORIAS_MATERIAL[0]);
+  const [pesquisa, setPesquisa] = useState("");
+  const [soComQtd, setSoComQtd] = useState(false);
+  const [urls, setUrls] = useState<Record<string, string>>({});
+
+  const podeEditar = grupos.includes("Operações") || grupos.includes("Direção");
+  const emp = empresas.find((e) => e.nome === empresa) ?? null;
+  const { ini, fim } = useMemo(() => inicioSemana(dia), [dia]);
+
+  // Parâmetros ?dia=&empresa= (vindos da lista de um evento) e empresa habitual do utilizador.
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    if (p.get("dia")) setDia(p.get("dia")!);
+    if (p.get("empresa")) setEmpresa(p.get("empresa")!);
+    else
+      (async () => {
+        if (!supabase) return;
+        const { data: s } = await supabase.auth.getSession();
+        if (!s.session) return;
+        const { data } = await supabase.from("utilizadores").select("empresa").eq("auth_user_id", s.session.user.id).maybeSingle();
+        if ((data as any)?.empresa) setEmpresa((data as any).empresa);
+      })();
+  }, []);
+
+  const carregar = useCallback(async () => {
+    if (!supabase) return;
+    const { data: sessao } = await supabase.auth.getSession();
+    if (!sessao.session) return router.push("/login");
+    try {
+      const { data: eu } = await supabase.from("utilizadores").select("id, grupos, grupo").eq("auth_user_id", sessao.session.user.id).maybeSingle();
+      setMeuId((eu as any)?.id ?? null);
+      setGrupos(gruposDe(eu as any));
+
+      const [emps, cats, arts, armazens, st] = await Promise.all([
+        lerTudo<{ id: number; nome: string }>("inv_empresas", "id, nome", "id"),
+        lerTudo<{ id: number; nome: string }>("inv_categorias", "id, nome", "id"),
+        lerTudo<Art>("inv_artigos", "id, codigo, nome, categoria_id, subgrupo_id, thumb_path, unidade, ativo", "id"),
+        lerTudo<{ id: number; empresa_id: number; ativo: boolean }>("inv_armazens", "id, empresa_id, ativo", "id"),
+        lerTudo<{ artigo_id: number; armazem_id: number; quantidade: number }>("inv_stock", "artigo_id, armazem_id, quantidade", "artigo_id"),
+      ]);
+      setEmpresas(emps);
+      setCategorias(cats);
+      setArtigos(arts);
+      const dono = new Map(armazens.filter((a) => a.ativo).map((a) => [a.id, a.empresa_id]));
+      const m: Record<number, Record<number, number>> = {};
+      st.forEach((r) => {
+        const e = dono.get(r.armazem_id);
+        if (e) ((m[r.artigo_id] ??= {})[e] = (m[r.artigo_id]?.[e] ?? 0) + Number(r.quantidade));
+      });
+      setStockEmp(m);
+
+      // Eventos da empresa na semana.
+      let q = supabase
+        .from("pipeline")
+        .select("id, data, status, n_pax, cliente_final:clientes!pipeline_cliente_final_id_fkey(nome)")
+        .eq("empresa", empresa).gte("data", ini).lte("data", fim).order("data");
+      if (!incluirNaoGanhos) q = q.eq("status", "Ganho");
+      const { data: evs, error: ee } = await q;
+      if (ee) throw new Error(ee.message);
+      const ids = (evs ?? []).map((x: any) => x.id as number);
+
+      const cel: Record<string, Cel> = {};
+      const listaPorEvento = new Map<number, number>();
+      if (ids.length) {
+        const { data: listas, error: el } = await supabase
+          .from("lista_material")
+          .select("id, pipeline_id, lista_material_itens(id, artigo_id, quantidade, lista_material_emprestimos(quantidade, estado))")
+          .in("pipeline_id", ids);
+        if (el) throw new Error(el.message);
+        (listas ?? []).forEach((l: any) => {
+          listaPorEvento.set(l.pipeline_id, l.id);
+          (l.lista_material_itens ?? []).forEach((i: any) => {
+            const recebido = ((i.lista_material_emprestimos ?? []) as Emprestimo[]).filter((x) => x.estado === "Aprovado").reduce((s, x) => s + Number(x.quantidade), 0);
+            cel[`${l.pipeline_id}:${i.artigo_id}`] = { itemId: i.id, qtd: Number(i.quantidade), recebido };
+          });
+        });
+      }
+      setCelulas(cel);
+      setEventos(
+        (evs ?? []).map((x: any) => ({
+          id: x.id, data: String(x.data).slice(0, 10), status: x.status, pax: x.n_pax, cliente: x.cliente_final?.nome ?? "Evento",
+          listaId: listaPorEvento.get(x.id) ?? null,
+        }))
+      );
+
+      // Stock desta empresa emprestado (aprovado) a eventos de outras empresas, nesta semana.
+      const eid = emps.find((x) => x.nome === empresa)?.id;
+      const fora: { dia: string; artigo_id: number; qtd: number }[] = [];
+      if (eid) {
+        const { data: emp2 } = await supabase
+          .from("lista_material_emprestimos")
+          .select("quantidade, lista_material_itens(artigo_id, lista_material(pipeline:pipeline(data, empresa)))")
+          .eq("empresa_origem_id", eid).eq("estado", "Aprovado");
+        (emp2 ?? []).forEach((x: any) => {
+          const p = x.lista_material_itens?.lista_material?.pipeline;
+          if (!p) return;
+          const d = String(p.data).slice(0, 10);
+          if (p.empresa !== empresa && d >= ini && d <= fim) fora.push({ dia: d, artigo_id: x.lista_material_itens.artigo_id, qtd: Number(x.quantidade) });
+        });
+      }
+      setSaidas(fora);
+      setRascunho({});
+      setErro("");
+    } catch (x: any) {
+      setErro(x.message + " (os ficheiros lista_material.sql e utilizadores_grupos.sql já foram corridos?)");
+    }
+    setCarregado(true);
+  }, [empresa, ini, fim, incluirNaoGanhos, router]);
+
+  useEffect(() => {
+    carregar();
+  }, [carregar]);
+
+  const qtdDe = (ev: Ev, a: Art): number => {
+    const k = `${ev.id}:${a.id}`;
+    if (k in rascunho) return Number(String(rascunho[k]).replace(",", ".")) || 0;
+    return celulas[k]?.qtd ?? 0;
+  };
+
+  // Para cada artigo: total da semana, pior dia e stock livre (stock - pior dia).
+  const calc = useCallback(
+    (a: Art) => {
+      const stock = emp ? stockEmp[a.id]?.[emp.id] ?? 0 : 0;
+      const porDia = new Map<string, number>();
+      let total = 0;
+      eventos.forEach((ev) => {
+        const q = qtdDe(ev, a);
+        if (!q) return;
+        const recebido = celulas[`${ev.id}:${a.id}`]?.recebido ?? 0;
+        total += q;
+        porDia.set(ev.data, (porDia.get(ev.data) ?? 0) + Math.max(0, q - recebido));
+      });
+      saidas.filter((s) => s.artigo_id === a.id).forEach((s) => porDia.set(s.dia, (porDia.get(s.dia) ?? 0) + s.qtd));
+      let pior = 0;
+      let diaPior = "";
+      porDia.forEach((v, d) => {
+        if (v > pior) {
+          pior = v;
+          diaPior = d;
+        }
+      });
+      return { stock, total, pior, diaPior, livre: stock - pior };
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [eventos, celulas, rascunho, saidas, stockEmp, emp]
+  );
+
+  async function gravar(ev: Ev, a: Art) {
+    if (!supabase || !podeEditar) return;
+    const k = `${ev.id}:${a.id}`;
+    if (!(k in rascunho)) return;
+    const novo = Number(String(rascunho[k]).replace(",", ".")) || 0;
+    const atual = celulas[k];
+    setRascunho((r) => {
+      const { [k]: _, ...resto } = r;
+      return resto;
+    });
+    if ((atual?.qtd ?? 0) === novo) return;
+    let erroGrava = "";
+    if (novo <= 0) {
+      if (atual) {
+        const { error } = await supabase.from("lista_material_itens").delete().eq("id", atual.itemId);
+        if (error) erroGrava = error.code === "23503" ? "Esta linha tem pedidos de stock a outra empresa; resolve-os na lista do evento." : error.message;
+      }
+    } else {
+      let lid = ev.listaId;
+      if (!lid) {
+        const { data, error } = await supabase.from("lista_material").insert({ pipeline_id: ev.id, criado_por: meuId }).select("id").single();
+        if (error) erroGrava = error.message;
+        else lid = (data as any).id;
+      }
+      if (lid && !erroGrava) {
+        const { error } = await supabase.from("lista_material_itens").upsert({ lista_id: lid, artigo_id: a.id, quantidade: novo }, { onConflict: "lista_id,artigo_id" });
+        if (error) erroGrava = error.message;
+      }
+    }
+    setErro(erroGrava);
+    carregar();
+  }
+
+  const linhas = useMemo(() => {
+    const q = norm(pesquisa);
+    const cat = categorias.find((c) => c.nome === catSel);
+    return artigos
+      .filter((a) => a.ativo && a.categoria_id === cat?.id && (!q || norm(`${a.nome} ${a.codigo}`).includes(q)))
+      .filter((a) => !soComQtd || eventos.some((ev) => qtdDe(ev, a) > 0))
+      .sort((x, y) => x.nome.localeCompare(y.nome))
+      .slice(0, 300);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [artigos, categorias, catSel, pesquisa, soComQtd, eventos, celulas]);
+
+  useEffect(() => {
+    const caminhos = linhas.map((a) => a.thumb_path).filter((p): p is string => !!p && !urls[p]);
+    if (caminhos.length) urlsAssinadas(caminhos).then((m) => setUrls((u) => ({ ...u, ...m })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [linhas]);
+
+  // Quantas linhas (de toda a semana) ficam em falta, para o aviso do topo.
+  const emFalta = useMemo(
+    () => artigos.filter((a) => a.ativo && eventos.some((ev) => qtdDe(ev, a) > 0) && calc(a).livre < 0).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [artigos, eventos, calc]
+  );
+
+  if (!carregado) return <main className="max-w-full mx-auto px-4 py-8"><p className="text-sm text-[#6B6B76]">A carregar…</p></main>;
+
+  return (
+    <main className="px-4 py-6 max-w-[1600px] mx-auto">
+      <h1 className="text-2xl font-medium">Lista de Material</h1>
+      <p className="text-sm text-[#6B6B76] mb-3">
+        Eventos da semana da empresa escolhida, com o stock existente. Ao alocar quantidades a cada evento, o stock livre desce na hora.
+      </p>
+
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        <select className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-2 text-sm" value={empresa} onChange={(e) => setEmpresa(e.target.value)}>
+          {EMPRESAS.map((e) => <option key={e}>{e}</option>)}
+        </select>
+        <button className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm" onClick={() => setDia(somarDias(ini, -7))}>←</button>
+        <span className="text-sm font-medium">{diaPt(ini)} a {diaPt(fim)}</span>
+        <button className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm" onClick={() => setDia(somarDias(ini, 7))}>→</button>
+        <button className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm" onClick={() => setDia(hojeISO())}>Esta semana</button>
+        <label className="text-xs text-[#6B6B76] flex items-center gap-1 ml-2">
+          <input type="checkbox" checked={incluirNaoGanhos} onChange={(e) => setIncluirNaoGanhos(e.target.checked)} />
+          Incluir eventos ainda não adjudicados
+        </label>
+      </div>
+
+      {!podeEditar && <p className="text-xs rounded-lg bg-[#F7F7FB] px-3 py-2 mb-3">Só Operações e Direção podem alterar as quantidades.</p>}
+      {erro && <p className="text-sm text-red-600 mb-3">{erro}</p>}
+      {eventos.length === 0 && (
+        <p className="text-sm text-[#6B6B76] mb-3">Sem eventos {incluirNaoGanhos ? "" : "adjudicados "}da {empresa} nesta semana.</p>
+      )}
+      {emFalta > 0 && (
+        <div className="rounded-xl border border-red-200 bg-red-50 text-red-800 text-sm px-4 py-3 mb-3">
+          {emFalta} {emFalta === 1 ? "artigo ultrapassa" : "artigos ultrapassam"} o stock da {empresa} em algum dia desta semana (em todas as categorias).
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 mb-3">
+        {CATEGORIAS_MATERIAL.map((c) => (
+          <button key={c} onClick={() => setCatSel(c)} className={`h-8 rounded-lg border px-3 text-xs ${c === catSel ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"}`}>
+            {c}
+          </button>
+        ))}
+        <input className="h-8 rounded-lg border border-[#E7E6F0] px-2 text-sm w-56 ml-2" placeholder="Pesquisar artigo" value={pesquisa} onChange={(e) => setPesquisa(e.target.value)} />
+        <label className="text-xs text-[#6B6B76] flex items-center gap-1"><input type="checkbox" checked={soComQtd} onChange={(e) => setSoComQtd(e.target.checked)} />Só com quantidade</label>
+      </div>
+
+      <div className="rounded-xl border border-[#E7E6F0] bg-white overflow-auto max-h-[70vh]">
+        <table className="text-sm border-separate border-spacing-0">
+          <thead>
+            <tr>
+              <th className="sticky top-0 left-0 z-30 bg-[#FAFAFD] text-left text-xs text-[#6B6B76] p-2 min-w-[280px] border-b border-[#E7E6F0]">Descrição</th>
+              {eventos.map((ev) => (
+                <th key={ev.id} className="sticky top-0 z-20 bg-[#FAFAFD] text-xs p-2 min-w-[110px] max-w-[140px] border-b border-l border-[#E7E6F0] align-top">
+                  <a href={`/pipeline/${ev.id}/material`} className="text-brand-500 hover:underline block truncate" title={`${ev.cliente} — abrir a lista do evento`}>{ev.cliente}</a>
+                  <span className="text-[#6B6B76] font-normal">{DIAS[(new Date(`${ev.data}T12:00:00`).getDay() + 6) % 7]} {diaPt(ev.data).slice(0, 5)} · {ev.pax ?? "—"} pax</span>
+                  {ev.status !== "Ganho" && <span className="block text-[10px] text-yellow-700">{ev.status}</span>}
+                </th>
+              ))}
+              <th className="sticky top-0 z-20 bg-[#FAFAFD] text-xs p-2 border-b border-l border-[#E7E6F0] text-right">Total semana</th>
+              <th className="sticky top-0 z-20 bg-[#FAFAFD] text-xs p-2 border-b border-[#E7E6F0] text-right">Stock {empresa}</th>
+              <th className="sticky top-0 z-20 bg-[#FAFAFD] text-xs p-2 border-b border-[#E7E6F0] text-right" title="Stock menos o pior dia da semana">Livre</th>
+            </tr>
+          </thead>
+          <tbody>
+            {linhas.map((a) => {
+              const c = calc(a);
+              return (
+                <tr key={a.id}>
+                  <td className="sticky left-0 z-10 bg-white p-1.5 border-b border-[#F1F0F7]">
+                    <div className="flex items-center gap-2">
+                      <div className="w-9 h-9 rounded bg-[#F1F0F7] overflow-hidden shrink-0 flex items-center justify-center">
+                        {a.thumb_path && urls[a.thumb_path] ? <img src={urls[a.thumb_path]} alt="" className="w-full h-full object-cover" /> : <span className="text-[9px] text-[#A3A3AE]">—</span>}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate max-w-[220px]" title={a.nome}>{a.nome}</p>
+                        <p className="text-[10px] text-[#6B6B76]">{a.codigo}{a.unidade ? ` · ${a.unidade}` : ""}</p>
+                      </div>
+                    </div>
+                  </td>
+                  {eventos.map((ev) => {
+                    const k = `${ev.id}:${a.id}`;
+                    const q = qtdDe(ev, a);
+                    return (
+                      <td key={ev.id} className="p-1 border-b border-l border-[#F1F0F7] text-right">
+                        <input
+                          disabled={!podeEditar}
+                          inputMode="decimal"
+                          className={`${inp} w-full ${q > 0 && c.livre < 0 ? "border-red-300 bg-red-50" : ""}`}
+                          value={k in rascunho ? rascunho[k] : q ? String(q) : ""}
+                          onChange={(e) => setRascunho({ ...rascunho, [k]: e.target.value })}
+                          onBlur={() => gravar(ev, a)}
+                        />
+                      </td>
+                    );
+                  })}
+                  <td className="p-2 text-right border-b border-l border-[#F1F0F7]">{c.total ? fmtQ(c.total) : ""}</td>
+                  <td className="p-2 text-right border-b border-[#F1F0F7] text-[#6B6B76]">{fmtQ(c.stock)}</td>
+                  <td
+                    className={`p-2 text-right font-medium border-b border-[#F1F0F7] ${c.livre < 0 ? "text-red-600" : ""}`}
+                    title={c.diaPior ? `Pior dia: ${diaPt(c.diaPior)} (${fmtQ(c.pior)} em uso)` : ""}
+                  >
+                    {fmtQ(c.livre)}
+                  </td>
+                </tr>
+              );
+            })}
+            {linhas.length === 0 && <tr><td colSpan={eventos.length + 4} className="p-6 text-center text-[#6B6B76]">Sem artigos.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-[#6B6B76] mt-2">
+        «Livre» = stock da {empresa} menos o pior dia da semana (o material volta ao armazém no fim de cada evento). Valores a vermelho = não chega.
+        Pedidos de stock a outra empresa fazem-se na lista de cada evento (clica no nome do evento).
+      </p>
+    </main>
+  );
+}
