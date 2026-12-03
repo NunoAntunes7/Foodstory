@@ -213,6 +213,25 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
       if (estado === "Concluída") {
         await supabase.from("tarefas").update({ estado: "Concluída", concluido_em: new Date().toISOString(), concluido_por: meuId })
           .eq("pipeline_id", pipelineId).like("titulo", "Criar CS%").neq("estado", "Concluída");
+        // CS concluída: tarefa "Criar Lista de Material" para o departamento de Operações (uma só por evento).
+        try {
+          const { data: ja } = await supabase.from("tarefas").select("id").eq("pipeline_id", pipelineId).like("titulo", "Criar Lista de Material%").limit(1);
+          if (!ja || ja.length === 0) {
+            const dataEv = String(cabecalho.data ?? "").slice(0, 10);
+            const d = new Date(`${dataEv}T12:00:00`);
+            d.setDate(d.getDate() - 7);
+            const hoje = new Date().toISOString().slice(0, 10);
+            const prazo = dataEv ? (d.toISOString().slice(0, 10) < hoje ? hoje : d.toISOString().slice(0, 10)) : null;
+            await supabase.from("tarefas").insert({
+              titulo: `Criar Lista de Material – ${cabecalho.cliente_final} (${dataEv.split("-").reverse().join("/")})`,
+              descricao: "CS concluída. Criar a lista de material do evento a partir do inventário.",
+              pipeline_id: pipelineId, responsavel_id: null, departamento: "Operações", prioridade: "Elevada",
+              estado: "Por fazer", prazo, criado_por: meuId, origem: "Automática",
+            });
+          }
+        } catch {
+          /* a tarefa não deve impedir a gravação da CS */
+        }
       } else {
         await supabase.from("tarefas").update({ estado: "Em curso" })
           .eq("pipeline_id", pipelineId).like("titulo", "Criar CS%").eq("estado", "Por fazer");

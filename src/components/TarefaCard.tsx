@@ -130,6 +130,17 @@ export default function TarefaCard({
             Abrir CS
           </Link>
         )}
+        {t.pipeline_id && (t.titulo.startsWith("Criar Lista de Material") || t.titulo.startsWith("Aprovar empréstimo")) && (
+          <Link
+            href={`/pipeline/${t.pipeline_id}/material`}
+            onClick={(ev) => {
+              if ((ev.ctrlKey || ev.metaKey || ev.shiftKey) && abrirEmNovoSeparador(`/pipeline/${t.pipeline_id}/material`)) ev.preventDefault();
+            }}
+            className="h-8 rounded-lg bg-brand-500 text-white px-3 text-xs font-medium flex items-center hover:bg-brand-600"
+          >
+            Abrir Lista de Material
+          </Link>
+        )}
         <button onClick={() => setAberto(true)} className="h-8 rounded-lg border border-[#E7E6F0] px-3 text-xs hover:border-brand-400 ml-auto">
           Detalhe
         </button>

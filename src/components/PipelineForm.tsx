@@ -535,6 +535,14 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
           )}
           {modoEdicao && (
             <a
+              href={`/pipeline/${eventoId}/material`}
+              className="rounded-lg border border-[#E7E6F0] bg-white text-sm px-4 h-9 flex items-center hover:border-brand-400"
+            >
+              Lista de Material
+            </a>
+          )}
+          {modoEdicao && (
+            <a
               href={`/pipeline/${eventoId}/cs`}
               className="rounded-lg border border-[#E7E6F0] bg-white text-sm px-4 h-9 flex items-center hover:border-brand-400"
             >
