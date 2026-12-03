@@ -60,17 +60,40 @@ export async function prepararFoto(file: File): Promise<{ normal: Blob; thumb: B
   return { normal, thumb };
 }
 
+const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Tenta de novo uma operação que falha por razões passageiras (rede, sessão a renovar).
+async function comRepeticao<T>(passo: string, fn: () => Promise<T>, tentativas = 3): Promise<T> {
+  let ultimo: any;
+  for (let i = 0; i < tentativas; i++) {
+    try {
+      return await fn();
+    } catch (e: any) {
+      ultimo = e;
+      await esperar(600 * (i + 1));
+    }
+  }
+  throw new Error(`${passo}: ${ultimo?.message ?? "erro desconhecido"}`);
+}
+
 export async function enviarFoto(artigoId: number, codigo: string, file: File): Promise<{ foto_path: string; thumb_path: string }> {
   if (!supabase) throw new Error("Supabase não está configurado.");
-  const { normal, thumb } = await prepararFoto(file);
+  const cliente = supabase;
+  const { normal, thumb } = await comRepeticao("ler a imagem", () => prepararFoto(file), 1);
   const foto_path = `foto/${codigo}.jpg`;
   const thumb_path = `thumb/${codigo}.jpg`;
-  const a = await supabase.storage.from(BUCKET_INV).upload(foto_path, normal, { contentType: "image/jpeg", upsert: true });
-  if (a.error) throw new Error(a.error.message);
-  const b = await supabase.storage.from(BUCKET_INV).upload(thumb_path, thumb, { contentType: "image/jpeg", upsert: true });
-  if (b.error) throw new Error(b.error.message);
-  const { error } = await supabase.from("inv_artigos").update({ foto_path, thumb_path }).eq("id", artigoId);
-  if (error) throw new Error(error.message);
+  await comRepeticao("enviar a foto", async () => {
+    const r = await cliente.storage.from(BUCKET_INV).upload(foto_path, normal, { contentType: "image/jpeg", upsert: true });
+    if (r.error) throw new Error(r.error.message);
+  });
+  await comRepeticao("enviar a miniatura", async () => {
+    const r = await cliente.storage.from(BUCKET_INV).upload(thumb_path, thumb, { contentType: "image/jpeg", upsert: true });
+    if (r.error) throw new Error(r.error.message);
+  });
+  await comRepeticao("gravar no artigo", async () => {
+    const r = await cliente.from("inv_artigos").update({ foto_path, thumb_path }).eq("id", artigoId);
+    if (r.error) throw new Error(r.error.message);
+  });
   return { foto_path, thumb_path };
 }
 
