@@ -16,6 +16,8 @@ export type Artigo = {
   material: string | null;
   cor: string | null;
   notas: string | null;
+  unidade: string | null;
+  preco_unitario: number | null;
   foto_path: string | null;
   thumb_path: string | null;
   ativo: boolean;
