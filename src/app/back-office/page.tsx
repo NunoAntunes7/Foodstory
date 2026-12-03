@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import BackOfficeInventario from "@/components/BackOfficeInventario";
 
 type Opcao = { id: number; nome: string; ativo: boolean };
 
@@ -146,14 +147,25 @@ export default function BackOfficePage() {
             key={l.chave}
             onClick={() => setSel(l.chave)}
             className={`h-9 rounded-lg border px-3 text-sm ${
-              l.chave === lista.chave ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"
+              sel !== "__inventario" && l.chave === lista.chave ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"
             }`}
           >
             {l.titulo}
           </button>
         ))}
+        <button
+          onClick={() => setSel("__inventario")}
+          className={`h-9 rounded-lg border px-3 text-sm ${
+            sel === "__inventario" ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"
+          }`}
+        >
+          Inventário
+        </button>
       </div>
 
+      {sel === "__inventario" ? (
+        <BackOfficeInventario />
+      ) : (
       <div className="rounded-xl border border-[#E7E6F0] bg-white p-4">
         <form onSubmit={adicionar} className="flex gap-2 mb-3">
           <input
@@ -203,6 +215,7 @@ export default function BackOfficePage() {
           </ul>
         )}
       </div>
+      )}
 
       <p className="text-xs text-[#6B6B76] mt-3">
         Empresa (Foodstory, Vandelli, Regium) e Estado são fixos. Os clientes e comerciais são geridos à parte.
