@@ -1,0 +1,422 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabaseClient";
+import { lerTudo, norm, urlsAssinadas } from "@/lib/inventario";
+import {
+  CATEGORIAS_MATERIAL, aprovado, consumoEmpresa, diaPt, fmtQ, inicioSemana, pendente,
+  type Emprestimo, type EventoSemana, type Item,
+} from "@/lib/material";
+import HistoricoRegisto from "@/components/HistoricoRegisto";
+
+type Art = { id: number; codigo: string; nome: string; categoria_id: number; subgrupo_id: number | null; thumb_path: string | null; unidade: string | null; ativo: boolean };
+type Cat = { id: number; nome: string };
+type Emp = { id: number; nome: string };
+type Evento = { id: number; data: string; empresa: string | null; n_pax: number | null; status: string; cliente: string };
+
+const inp = "h-9 rounded-lg border border-[#E7E6F0] bg-white px-2 text-sm";
+
+export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
+  const router = useRouter();
+  const [carregado, setCarregado] = useState(false);
+  const [erro, setErro] = useState("");
+  const [meuId, setMeuId] = useState<number | null>(null);
+  const [grupo, setGrupo] = useState<string | null>(null);
+  const [evento, setEvento] = useState<Evento | null>(null);
+  const [empresas, setEmpresas] = useState<Emp[]>([]);
+  const [categorias, setCategorias] = useState<Cat[]>([]);
+  const [artigos, setArtigos] = useState<Art[]>([]);
+  const [stock, setStock] = useState<Record<number, Record<number, number>>>({}); // artigo -> empresa -> qtd
+  const [listaId, setListaId] = useState<number | null>(null);
+  const [itens, setItens] = useState<Item[]>([]);
+  const [semana, setSemana] = useState<EventoSemana[]>([]);
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [catSel, setCatSel] = useState<string>(CATEGORIAS_MATERIAL[0]);
+  const [pesquisa, setPesquisa] = useState("");
+  const [qtdNova, setQtdNova] = useState<Record<number, string>>({});
+  const [pedir, setPedir] = useState<{ itemId: number; origem: string; qtd: string } | null>(null);
+
+  const podeEditar = grupo === "Operações" || grupo === "Direção";
+  const ehDirecao = grupo === "Direção";
+  const empresaEvento = empresas.find((e) => e.nome === evento?.empresa) ?? null;
+
+  const carregar = useCallback(async () => {
+    if (!supabase) return;
+    const { data: sessao } = await supabase.auth.getSession();
+    if (!sessao.session) return router.push("/login");
+    try {
+      const { data: eu } = await supabase.from("utilizadores").select("id, grupo").eq("auth_user_id", sessao.session.user.id).maybeSingle();
+      setMeuId((eu as any)?.id ?? null);
+      setGrupo((eu as any)?.grupo ?? null);
+
+      const { data: ev, error: eev } = await supabase
+        .from("pipeline")
+        .select("id, data, empresa, n_pax, status, cliente_final:clientes!pipeline_cliente_final_id_fkey(nome)")
+        .eq("id", pipelineId).single();
+      if (eev || !ev) throw new Error(eev?.message ?? "Evento não encontrado.");
+      const e: any = ev;
+      const dia = String(e.data).slice(0, 10);
+      setEvento({ id: e.id, data: dia, empresa: e.empresa, n_pax: e.n_pax, status: e.status, cliente: e.cliente_final?.nome ?? "Evento" });
+
+      const [emps, cats, arts, armazens, st] = await Promise.all([
+        lerTudo<Emp>("inv_empresas", "id, nome", "id"),
+        lerTudo<Cat>("inv_categorias", "id, nome", "id"),
+        lerTudo<Art>("inv_artigos", "id, codigo, nome, categoria_id, subgrupo_id, thumb_path, unidade, ativo", "id"),
+        lerTudo<{ id: number; empresa_id: number; ativo: boolean }>("inv_armazens", "id, empresa_id, ativo", "id"),
+        lerTudo<{ artigo_id: number; armazem_id: number; quantidade: number }>("inv_stock", "artigo_id, armazem_id, quantidade", "artigo_id"),
+      ]);
+      setEmpresas(emps);
+      setCategorias(cats);
+      setArtigos(arts);
+      const empDoArmazem = new Map(armazens.filter((a) => a.ativo).map((a) => [a.id, a.empresa_id]));
+      const m: Record<number, Record<number, number>> = {};
+      st.forEach((r) => {
+        const emp = empDoArmazem.get(r.armazem_id);
+        if (emp) ((m[r.artigo_id] ??= {})[emp] = (m[r.artigo_id]?.[emp] ?? 0) + Number(r.quantidade));
+      });
+      setStock(m);
+
+      const sel = "id, pipeline_id, lista_material_itens(id, lista_id, artigo_id, quantidade, nota, lista_material_emprestimos(id, item_id, empresa_origem_id, quantidade, estado, pedido_em))";
+      const mapItem = (i: any): Item => ({
+        id: i.id, lista_id: i.lista_id, artigo_id: i.artigo_id, quantidade: Number(i.quantidade), nota: i.nota,
+        emprestimos: (i.lista_material_emprestimos ?? []).map((x: any) => ({ ...x, quantidade: Number(x.quantidade) })) as Emprestimo[],
+      });
+
+      const { data: minha } = await supabase.from("lista_material").select(sel).eq("pipeline_id", pipelineId).maybeSingle();
+      setListaId((minha as any)?.id ?? null);
+      setItens(((minha as any)?.lista_material_itens ?? []).map(mapItem));
+
+      // Outros eventos da mesma semana (segunda a domingo) que já têm lista.
+      const { ini, fim } = inicioSemana(dia);
+      const { data: evs } = await supabase
+        .from("pipeline")
+        .select("id, data, empresa, cliente_final:clientes!pipeline_cliente_final_id_fkey(nome)")
+        .gte("data", ini).lte("data", fim).neq("id", pipelineId);
+      const evMap = new Map((evs ?? []).map((x: any) => [x.id as number, x]));
+      const ids = Array.from(evMap.keys());
+      const outros: EventoSemana[] = [];
+      if (ids.length) {
+        const { data: listas } = await supabase.from("lista_material").select(sel).in("pipeline_id", ids);
+        (listas ?? []).forEach((l: any) => {
+          const x: any = evMap.get(l.pipeline_id);
+          outros.push({
+            pipeline_id: l.pipeline_id, dia: String(x.data).slice(0, 10),
+            empresa_id: emps.find((p) => p.nome === x.empresa)?.id ?? null,
+            cliente: x.cliente_final?.nome ?? "Evento", itens: (l.lista_material_itens ?? []).map(mapItem),
+          });
+        });
+      }
+      setSemana(outros);
+      setErro("");
+    } catch (x: any) {
+      setErro(x.message + " (o ficheiro lista_material.sql já foi corrido no Supabase?)");
+    }
+    setCarregado(true);
+  }, [pipelineId, router]);
+
+  useEffect(() => {
+    carregar();
+  }, [carregar]);
+
+  const artPorId = useMemo(() => new Map(artigos.map((a) => [a.id, a])), [artigos]);
+  const catNome = (a: Art) => categorias.find((c) => c.id === a.categoria_id)?.nome ?? "";
+
+  // Reservas de outros eventos para um artigo, na empresa do evento.
+  const reservasOutros = useCallback(
+    (artigoId: number) => {
+      const E = empresaEvento?.id;
+      const dia: { cliente: string; dia: string; qtd: number }[] = [];
+      const sem: { cliente: string; dia: string; qtd: number }[] = [];
+      if (!E || !evento) return { dia, sem, totalDia: 0, totalSemana: 0 };
+      semana.forEach((ev) => {
+        ev.itens.filter((i) => i.artigo_id === artigoId).forEach((i) => {
+          const q = consumoEmpresa(ev, i, E);
+          if (q <= 0) return;
+          (ev.dia === evento.data ? dia : sem).push({ cliente: ev.cliente, dia: ev.dia, qtd: q });
+        });
+      });
+      const soma = (l: { qtd: number }[]) => l.reduce((s, x) => s + x.qtd, 0);
+      return { dia, sem, totalDia: soma(dia), totalSemana: soma(sem) };
+    },
+    [semana, empresaEvento, evento]
+  );
+
+  const stockEmpresa = (artigoId: number, empresaId?: number) => (empresaId ? stock[artigoId]?.[empresaId] ?? 0 : 0);
+
+  async function garantirLista(): Promise<number | null> {
+    if (listaId) return listaId;
+    if (!supabase) return null;
+    const { data, error } = await supabase.from("lista_material").insert({ pipeline_id: pipelineId, criado_por: meuId }).select("id").single();
+    if (error) {
+      setErro(error.message);
+      return null;
+    }
+    setListaId((data as any).id);
+    return (data as any).id;
+  }
+
+  async function adicionar(a: Art) {
+    if (!supabase) return;
+    const q = Number(String(qtdNova[a.id] ?? "").replace(",", "."));
+    if (!q || q <= 0) return setErro(`Indica a quantidade de «${a.nome}».`);
+    const lid = await garantirLista();
+    if (!lid) return;
+    const { error } = await supabase.from("lista_material_itens").insert({ lista_id: lid, artigo_id: a.id, quantidade: q });
+    if (error) return setErro(error.code === "23505" ? `«${a.nome}» já está na lista.` : error.message);
+    setQtdNova((x) => ({ ...x, [a.id]: "" }));
+    setErro("");
+    carregar();
+  }
+
+  async function mudarQtd(i: Item, valor: string) {
+    if (!supabase) return;
+    const q = Number(valor.replace(",", "."));
+    if (!q || q <= 0 || q === i.quantidade) return carregar();
+    const { error } = await supabase.from("lista_material_itens").update({ quantidade: q }).eq("id", i.id);
+    if (error) setErro(error.message);
+    carregar();
+  }
+
+  async function remover(i: Item) {
+    if (!supabase) return;
+    const a = artPorId.get(i.artigo_id);
+    if (!window.confirm(`Retirar «${a?.nome}» da lista?`)) return;
+    const { error } = await supabase.from("lista_material_itens").delete().eq("id", i.id);
+    if (error) setErro(error.message);
+    carregar();
+  }
+
+  async function pedirEmprestimo() {
+    if (!supabase || !pedir || !evento) return;
+    const q = Number(pedir.qtd.replace(",", "."));
+    if (!pedir.origem || !q || q <= 0) return setErro("Escolhe a empresa e a quantidade a pedir.");
+    const { error } = await supabase.from("lista_material_emprestimos").insert({
+      item_id: pedir.itemId, empresa_origem_id: Number(pedir.origem), quantidade: q, pedido_por: meuId, estado: "Pendente",
+    });
+    if (error) return setErro(error.message);
+    // Tarefa para a Direção aprovar (uma por evento enquanto houver pedidos por decidir).
+    const titulo = `Aprovar empréstimo de material – ${evento.cliente} (${diaPt(evento.data)})`;
+    const { data: ja } = await supabase.from("tarefas").select("id").eq("pipeline_id", pipelineId).like("titulo", "Aprovar empréstimo%").neq("estado", "Concluída").limit(1);
+    if (!ja || ja.length === 0) {
+      await supabase.from("tarefas").insert({
+        titulo, descricao: "Há pedidos de stock de outra empresa para aprovar na Lista de Material do evento.",
+        pipeline_id: pipelineId, responsavel_id: null, departamento: "Direção", prioridade: "Elevada",
+        estado: "Por fazer", criado_por: meuId, origem: "Automática",
+      });
+    }
+    setPedir(null);
+    setErro("");
+    carregar();
+  }
+
+  async function decidir(e: Emprestimo, estado: "Aprovado" | "Recusado") {
+    if (!supabase) return;
+    const { error } = await supabase.from("lista_material_emprestimos").update({ estado }).eq("id", e.id);
+    if (error) return setErro(error.message);
+    // Sem mais pedidos por decidir: fecha a tarefa da Direção.
+    const { data: ids } = await supabase.from("lista_material_itens").select("id").eq("lista_id", listaId ?? 0);
+    const { data: pend, error: ep } = await supabase
+      .from("lista_material_emprestimos").select("id").eq("estado", "Pendente").in("item_id", (ids ?? []).map((x: any) => x.id));
+    if (!ep && (!pend || pend.length === 0)) {
+      await supabase.from("tarefas").update({ estado: "Concluída", concluido_em: new Date().toISOString(), concluido_por: meuId })
+        .eq("pipeline_id", pipelineId).like("titulo", "Aprovar empréstimo%").neq("estado", "Concluída");
+    }
+    carregar();
+  }
+
+  async function apagarPedido(e: Emprestimo) {
+    if (!supabase) return;
+    await supabase.from("lista_material_emprestimos").delete().eq("id", e.id);
+    carregar();
+  }
+
+  const candidatos = useMemo(() => {
+    const q = norm(pesquisa);
+    const cat = categorias.find((c) => c.nome === catSel);
+    const naLista = new Set(itens.map((i) => i.artigo_id));
+    return artigos
+      .filter((a) => a.ativo && a.categoria_id === cat?.id && !naLista.has(a.id) && (!q || norm(`${a.nome} ${a.codigo}`).includes(q)))
+      .sort((x, y) => x.nome.localeCompare(y.nome))
+      .slice(0, 60);
+  }, [artigos, categorias, catSel, pesquisa, itens]);
+
+  const itensPorCat = useMemo(() => {
+    const m = new Map<string, Item[]>();
+    itens.forEach((i) => {
+      const a = artPorId.get(i.artigo_id);
+      const c = a ? catNome(a) : "—";
+      m.set(c, [...(m.get(c) ?? []), i]);
+    });
+    m.forEach((l, k) => m.set(k, l.sort((a, b) => (artPorId.get(a.artigo_id)?.nome ?? "").localeCompare(artPorId.get(b.artigo_id)?.nome ?? ""))));
+    return Array.from(m.entries()).sort((a, b) => CATEGORIAS_MATERIAL.indexOf(a[0]) - CATEGORIAS_MATERIAL.indexOf(b[0]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itens, artPorId, categorias]);
+
+  // miniaturas das linhas visíveis
+  useEffect(() => {
+    const caminhos = [...itens.map((i) => artPorId.get(i.artigo_id)?.thumb_path), ...candidatos.map((a) => a.thumb_path)].filter((p): p is string => !!p && !urls[p]);
+    if (caminhos.length) urlsAssinadas(Array.from(new Set(caminhos))).then((m) => setUrls((u) => ({ ...u, ...m })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [itens, candidatos, artPorId]);
+
+  const nFaltas = itens.filter((i) => {
+    const E = empresaEvento?.id;
+    const disp = stockEmpresa(i.artigo_id, E) - reservasOutros(i.artigo_id).totalDia;
+    return Math.max(0, i.quantidade - aprovado(i)) > disp;
+  }).length;
+
+  if (!carregado) return <main className="max-w-5xl mx-auto px-4 py-8"><p className="text-sm text-[#6B6B76]">A carregar…</p></main>;
+  if (!evento) return <main className="max-w-5xl mx-auto px-4 py-8"><p className="text-sm text-red-600">{erro}</p></main>;
+
+  const thumb = (a?: Art) => (
+    <div className="w-12 h-12 rounded bg-[#F1F0F7] flex items-center justify-center overflow-hidden shrink-0">
+      {a?.thumb_path && urls[a.thumb_path] ? <img src={urls[a.thumb_path]} alt="" className="w-full h-full object-cover" /> : <span className="text-[10px] text-[#A3A3AE]">—</span>}
+    </div>
+  );
+
+  return (
+    <main className="max-w-5xl mx-auto px-4 py-6">
+      <a href={`/pipeline/${pipelineId}/editar`} className="text-xs text-[#6B6B76] hover:underline">← Evento</a>
+      <div className="flex items-start justify-between flex-wrap gap-3 mt-1 mb-1">
+        <h1 className="text-xl font-medium">Lista de Material · {evento.cliente}</h1>
+        {listaId && <HistoricoRegisto tabela="lista_material" registoId={listaId} />}
+      </div>
+      <p className="text-sm text-[#6B6B76] mb-4">
+        {diaPt(evento.data)} · {evento.n_pax ?? "—"} pax · {evento.empresa ?? "sem empresa"} · stock da empresa{" "}
+        <b>{evento.empresa ?? "—"}</b>. Semana {diaPt(inicioSemana(evento.data).ini)} a {diaPt(inicioSemana(evento.data).fim)}.
+      </p>
+      {!empresaEvento && <p className="text-sm text-red-600 mb-3">Este evento não tem Empresa definida; sem ela não se consegue comparar com o stock.</p>}
+      {!podeEditar && <p className="text-xs rounded-lg bg-[#F7F7FB] px-3 py-2 mb-3">Só Operações e Direção podem alterar esta lista.</p>}
+      {erro && <p className="text-sm text-red-600 mb-3">{erro}</p>}
+
+      {nFaltas > 0 && (
+        <div className="rounded-xl border border-red-200 bg-red-50 text-red-800 text-sm px-4 py-3 mb-4">
+          Atenção: {nFaltas} {nFaltas === 1 ? "artigo não tem" : "artigos não têm"} stock suficiente para este evento. A reserva fica registada na mesma.
+        </div>
+      )}
+
+      {itensPorCat.map(([cat, lista]) => (
+        <section key={cat} className="rounded-xl border border-[#E7E6F0] bg-white p-4 mb-4">
+          <h2 className="text-sm font-medium mb-2">{cat} <span className="text-xs text-[#6B6B76] font-normal">({lista.length})</span></h2>
+          <div className="divide-y divide-[#F1F0F7]">
+            {lista.map((i) => {
+              const a = artPorId.get(i.artigo_id);
+              const E = empresaEvento?.id;
+              const st = stockEmpresa(i.artigo_id, E);
+              const r = reservasOutros(i.artigo_id);
+              const disp = st - r.totalDia;
+              const precisa = Math.max(0, i.quantidade - aprovado(i));
+              const falta = Math.max(0, precisa - disp);
+              const outras = empresas.filter((x) => x.id !== E && stockEmpresa(i.artigo_id, x.id) > 0);
+              return (
+                <div key={i.id} className="py-3">
+                  <div className="flex gap-3 items-start flex-wrap">
+                    {thumb(a)}
+                    <div className="flex-1 min-w-[12rem]">
+                      <p className="text-sm font-medium">{a?.nome}</p>
+                      <p className="text-xs text-[#6B6B76]">{a?.codigo}{a?.unidade ? ` · ${a.unidade}` : ""}</p>
+                      <p className="text-xs mt-1">
+                        Stock {evento.empresa}: <b>{fmtQ(st)}</b> · reservado outros eventos (dia): <b>{fmtQ(r.totalDia)}</b> · disponível: <b className={disp < 0 ? "text-red-600" : ""}>{fmtQ(disp)}</b>
+                        {r.totalSemana > 0 && <> · reservado noutros dias da semana: <b>{fmtQ(r.totalSemana)}</b></>}
+                      </p>
+                      {[...r.dia, ...r.sem].length > 0 && (
+                        <p className="text-[11px] text-[#6B6B76] mt-0.5">
+                          {[...r.dia, ...r.sem].map((x) => `${x.cliente} ${diaPt(x.dia)}: ${fmtQ(x.qtd)}`).join(" · ")}
+                        </p>
+                      )}
+                    </div>
+                    <div className="text-right">
+                      <label className="text-[11px] text-[#6B6B76] block">Quantidade</label>
+                      <input
+                        key={`${i.id}-${i.quantidade}`} defaultValue={i.quantidade} disabled={!podeEditar} inputMode="decimal"
+                        onBlur={(e) => mudarQtd(i, e.target.value)} className={`${inp} w-24 text-right`}
+                      />
+                    </div>
+                    {podeEditar && <button onClick={() => remover(i)} className="text-xs text-red-600 hover:underline mt-5">Retirar</button>}
+                  </div>
+
+                  <div className="mt-2 pl-[60px] space-y-1">
+                    {falta > 0 ? (
+                      <p className="text-xs text-red-700 bg-red-50 rounded px-2 py-1 inline-block">
+                        Não há material suficiente: pedido {fmtQ(i.quantidade)}, disponível {fmtQ(Math.max(0, disp) + aprovado(i))}. Faltam {fmtQ(falta)}.
+                      </p>
+                    ) : (
+                      <p className="text-xs text-green-700">Stock suficiente.</p>
+                    )}
+                    {i.emprestimos.map((e) => (
+                      <div key={e.id} className="flex items-center gap-2 text-xs">
+                        <span className={`rounded px-2 py-0.5 ${e.estado === "Aprovado" ? "bg-green-100 text-green-800" : e.estado === "Recusado" ? "bg-[#F1F0F7] text-[#6B6B76]" : "bg-yellow-100 text-yellow-800"}`}>
+                          {e.estado}
+                        </span>
+                        <span>{fmtQ(e.quantidade)} de {empresas.find((x) => x.id === e.empresa_origem_id)?.nome}</span>
+                        {e.estado === "Pendente" && ehDirecao && (
+                          <>
+                            <button onClick={() => decidir(e, "Aprovado")} className="text-green-700 font-medium hover:underline">Aprovar</button>
+                            <button onClick={() => decidir(e, "Recusado")} className="text-red-600 hover:underline">Recusar</button>
+                          </>
+                        )}
+                        {e.estado === "Pendente" && podeEditar && <button onClick={() => apagarPedido(e)} className="text-[#6B6B76] hover:underline">Cancelar pedido</button>}
+                        {e.estado === "Pendente" && !ehDirecao && <span className="text-[#6B6B76]">a aguardar aprovação da Direção</span>}
+                      </div>
+                    ))}
+                    {falta > pendente(i) && podeEditar && outras.length > 0 && (
+                      pedir?.itemId === i.id ? (
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <select className={inp} value={pedir.origem} onChange={(e) => setPedir({ ...pedir, origem: e.target.value })}>
+                            <option value="">Empresa…</option>
+                            {outras.map((x) => <option key={x.id} value={x.id}>{x.nome} ({fmtQ(stockEmpresa(i.artigo_id, x.id))} em stock)</option>)}
+                          </select>
+                          <input className={`${inp} w-24`} inputMode="decimal" value={pedir.qtd} onChange={(e) => setPedir({ ...pedir, qtd: e.target.value })} />
+                          <button onClick={pedirEmprestimo} className="h-9 rounded-lg bg-brand-500 text-white px-3 font-medium">Pedir à Direção</button>
+                          <button onClick={() => setPedir(null)} className="text-[#6B6B76] hover:underline">Cancelar</button>
+                        </div>
+                      ) : (
+                        <button onClick={() => setPedir({ itemId: i.id, origem: "", qtd: String(falta - pendente(i)) })} className="text-xs text-brand-500 hover:underline">
+                          Pedir stock a outra empresa
+                        </button>
+                      )
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+      {itens.length === 0 && <p className="text-sm text-[#6B6B76] mb-4">A lista ainda está vazia.</p>}
+
+      {podeEditar && (
+        <section className="rounded-xl border border-[#E7E6F0] bg-white p-4">
+          <h2 className="text-sm font-medium mb-2">Adicionar material</h2>
+          <div className="flex flex-wrap gap-2 mb-3">
+            {CATEGORIAS_MATERIAL.map((c) => (
+              <button key={c} onClick={() => setCatSel(c)} className={`h-8 rounded-lg border px-3 text-xs ${c === catSel ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"}`}>
+                {c}
+              </button>
+            ))}
+          </div>
+          <input className={`${inp} w-72 mb-2`} placeholder="Pesquisar artigo" value={pesquisa} onChange={(e) => setPesquisa(e.target.value)} />
+          <div className="divide-y divide-[#F1F0F7] max-h-[50vh] overflow-auto">
+            {candidatos.map((a) => {
+              const E = empresaEvento?.id;
+              const disp = stockEmpresa(a.id, E) - reservasOutros(a.id).totalDia;
+              return (
+                <div key={a.id} className="flex items-center gap-3 py-2">
+                  {thumb(a)}
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm">{a.nome}</p>
+                    <p className="text-xs text-[#6B6B76]">{a.codigo} · stock {evento.empresa}: {fmtQ(stockEmpresa(a.id, E))} · disponível no dia: {fmtQ(disp)}</p>
+                  </div>
+                  <input className={`${inp} w-20 text-right`} inputMode="decimal" placeholder="Qtd" value={qtdNova[a.id] ?? ""} onChange={(e) => setQtdNova({ ...qtdNova, [a.id]: e.target.value })} />
+                  <button onClick={() => adicionar(a)} className="h-9 rounded-lg bg-brand-500 text-white text-sm font-medium px-3 hover:bg-brand-600">Reservar</button>
+                </div>
+              );
+            })}
+            {candidatos.length === 0 && <p className="text-sm text-[#6B6B76] py-3">Sem artigos nesta categoria (ou já estão todos na lista).</p>}
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}
