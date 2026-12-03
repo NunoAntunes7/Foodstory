@@ -1,7 +1,7 @@
 "use client";
 
 import HistoricoRegisto from "@/components/HistoricoRegisto";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import type { Status } from "@/lib/mockData";
@@ -99,6 +99,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
 
   const [carregado, setCarregado] = useState(false);
   const [statusOriginal, setStatusOriginal] = useState<string | null>(null);
+  const originalRef = useRef<{ row: any; comerciais: number[] } | null>(null);
   const [aGuardar, setAGuardar] = useState(false);
   const [erro, setErro] = useState("");
   const [form, setForm] = useState<FormState>(ESTADO_INICIAL);
@@ -176,6 +177,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
 
         const e: any = evento;
         setStatusOriginal(e.status);
+        originalRef.current = { row: e, comerciais: (e.pipeline_comerciais ?? []).map((pc: any) => pc.utilizador_id) };
         setForm({
           status: e.status,
           data: e.data,
@@ -456,9 +458,25 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
       let pipelineId = eventoId;
 
       if (modoEdicao) {
-        const { error } = await supabase.from("pipeline").update(payload).eq("id", eventoId);
-        if (error) throw error;
-        await supabase.from("pipeline_comerciais").delete().eq("pipeline_id", eventoId);
+        // Só grava os campos que mudaram (assim o registo de alterações mostra apenas o que o utilizador alterou).
+        const orig = originalRef.current?.row;
+        const igual = (a: any, b: any) => {
+          if ((a ?? "") === "" && (b ?? "") === "") return true;
+          if (a === null || a === undefined || b === null || b === undefined) return false;
+          const na = Number(a), nb = Number(b);
+          if (typeof a !== "boolean" && typeof b !== "boolean" && a !== "" && b !== "" && !isNaN(na) && !isNaN(nb)) return Math.abs(na - nb) < 0.005;
+          return String(a) === String(b);
+        };
+        const alterado: Record<string, any> = orig
+          ? Object.fromEntries(Object.entries(payload).filter(([k, v]) => !igual(v, orig[k])))
+          : payload;
+        if (Object.keys(alterado).length > 0) {
+          const { error } = await supabase.from("pipeline").update(alterado).eq("id", eventoId);
+          if (error) throw error;
+        }
+        const antes = [...(originalRef.current?.comerciais ?? [])].sort().join(",");
+        const depois = [...form.comerciais].sort().join(",");
+        if (antes !== depois) await supabase.from("pipeline_comerciais").delete().eq("pipeline_id", eventoId);
       } else {
         const { data: criado, error } = await supabase.from("pipeline").insert(payload).select("id").single();
         if (error) throw error;
@@ -484,7 +502,8 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
         }
       }
 
-      if (pipelineId) {
+      const comerciaisMudaram = !modoEdicao || [...(originalRef.current?.comerciais ?? [])].sort().join(",") !== [...form.comerciais].sort().join(",");
+      if (pipelineId && comerciaisMudaram) {
         const linhas = form.comerciais.map((utilizadorId) => ({ pipeline_id: pipelineId, utilizador_id: utilizadorId }));
         const { error: erroComerciais } = await supabase.from("pipeline_comerciais").insert(linhas);
         if (erroComerciais) throw erroComerciais;
