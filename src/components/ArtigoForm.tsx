@@ -32,6 +32,7 @@ export default function ArtigoForm({
   const [previa, setPrevia] = useState<string>("");
   const [aGuardar, setAGuardar] = useState(false);
   const [erro, setErro] = useState("");
+  const [ampliada, setAmpliada] = useState(false);
   const inputGaleria = useRef<HTMLInputElement>(null);
   const inputCamara = useRef<HTMLInputElement>(null);
 
@@ -94,7 +95,11 @@ export default function ArtigoForm({
         </div>
 
         <div className="flex gap-4 mb-4">
-          <div className="w-28 h-28 shrink-0 rounded-lg border border-[#E7E6F0] bg-[#FAFAFD] flex items-center justify-center overflow-hidden">
+          <div
+            className={`w-28 h-28 shrink-0 rounded-lg border border-[#E7E6F0] bg-[#FAFAFD] flex items-center justify-center overflow-hidden ${previa ? "cursor-zoom-in" : ""}`}
+            onClick={() => previa && setAmpliada(true)}
+            title={previa ? "Clicar para ampliar" : undefined}
+          >
             {previa ? <img src={previa} alt="" className="w-full h-full object-contain" /> : <span className="text-xs text-[#A3A3AE]">Sem foto</span>}
           </div>
           <div className="flex flex-col gap-2 justify-center">
@@ -152,6 +157,14 @@ export default function ArtigoForm({
           </button>
         </div>
       </div>
+      {ampliada && previa && (
+        <div
+          className="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4 cursor-zoom-out"
+          onClick={(e) => { e.stopPropagation(); setAmpliada(false); }}
+        >
+          <img src={previa} alt="" className="max-w-full max-h-full object-contain" />
+        </div>
+      )}
     </div>
   );
 }
