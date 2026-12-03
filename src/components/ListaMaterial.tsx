@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
-import { lerTudo, norm, urlsAssinadas } from "@/lib/inventario";
+import { formatarQtd, lerQtd, lerTudo, norm, urlsAssinadas } from "@/lib/inventario";
 import {
   CATEGORIAS_MATERIAL, aprovado, consumoEmpresa, diaPt, fmtQ, inicioSemana, pendente,
   type Emprestimo, type EventoSemana, type Item,
@@ -11,7 +11,7 @@ import {
 import { gruposDe } from "@/lib/grupos";
 import HistoricoRegisto from "@/components/HistoricoRegisto";
 
-type Art = { id: number; codigo: string; nome: string; categoria_id: number; subgrupo_id: number | null; thumb_path: string | null; unidade: string | null; ativo: boolean };
+type Art = { id: number; codigo: string; nome: string; categoria_id: number; subgrupo_id: number | null; thumb_path: string | null; unidade: string | null; unidade_alt: string | null; qtd_por_alt: number | null; ativo: boolean };
 type Cat = { id: number; nome: string };
 type Emp = { id: number; nome: string };
 type Evento = { id: number; data: string; empresa: string | null; n_pax: number | null; status: string; cliente: string };
@@ -63,7 +63,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
       const [emps, cats, arts, armazens, st] = await Promise.all([
         lerTudo<Emp>("inv_empresas", "id, nome", "id"),
         lerTudo<Cat>("inv_categorias", "id, nome", "id"),
-        lerTudo<Art>("inv_artigos", "id, codigo, nome, categoria_id, subgrupo_id, thumb_path, unidade, ativo", "id"),
+        lerTudo<Art>("inv_artigos", "id, codigo, nome, categoria_id, subgrupo_id, thumb_path, unidade, unidade_alt, qtd_por_alt, ativo", "id"),
         lerTudo<{ id: number; empresa_id: number; ativo: boolean }>("inv_armazens", "id, empresa_id, ativo", "id"),
         lerTudo<{ artigo_id: number; armazem_id: number; quantidade: number }>("inv_stock", "artigo_id, armazem_id, quantidade", "artigo_id"),
       ]);
@@ -159,7 +159,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
 
   async function adicionar(a: Art) {
     if (!supabase) return;
-    const q = Number(String(qtdNova[a.id] ?? "").replace(",", "."));
+    const q = lerQtd(String(qtdNova[a.id] ?? ""), a);
     if (!q || q <= 0) return setErro(`Indica a quantidade de «${a.nome}».`);
     const lid = await garantirLista();
     if (!lid) return;
@@ -172,7 +172,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
 
   async function mudarQtd(i: Item, valor: string) {
     if (!supabase) return;
-    const q = Number(valor.replace(",", "."));
+    const q = lerQtd(valor, artPorId.get(i.artigo_id));
     if (!q || q <= 0 || q === i.quantidade) return carregar();
     const { error } = await supabase.from("lista_material_itens").update({ quantidade: q }).eq("id", i.id);
     if (error) setErro(error.message);
@@ -321,7 +321,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
                       <p className="text-sm font-medium">{a?.nome}</p>
                       <p className="text-xs text-[#6B6B76]">{a?.codigo}{a?.unidade ? ` · ${a.unidade}` : ""}</p>
                       <p className="text-xs mt-1">
-                        Stock {evento.empresa}: <b>{fmtQ(st)}</b> · reservado outros eventos (dia): <b>{fmtQ(r.totalDia)}</b> · disponível: <b className={disp < 0 ? "text-red-600" : ""}>{fmtQ(disp)}</b>
+                        Stock {evento.empresa}: <b>{formatarQtd(st, a)}</b> · reservado outros eventos (dia): <b>{fmtQ(r.totalDia)}</b> · disponível: <b className={disp < 0 ? "text-red-600" : ""}>{formatarQtd(disp, a)}</b>
                         {r.totalSemana > 0 && <> · reservado noutros dias da semana: <b>{fmtQ(r.totalSemana)}</b></>}
                       </p>
                       {[...r.dia, ...r.sem].length > 0 && (
@@ -333,7 +333,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
                     <div className="text-right">
                       <label className="text-[11px] text-[#6B6B76] block">Quantidade</label>
                       <input
-                        key={`${i.id}-${i.quantidade}`} defaultValue={i.quantidade} disabled={!podeEditar} inputMode="decimal"
+                        key={`${i.id}-${i.quantidade}`} defaultValue={i.quantidade} disabled={!podeEditar} inputMode="text" title={a?.unidade_alt ? `Podes escrever, por exemplo, «2 ${a.unidade_alt}» (1 ${a.unidade_alt} = ${a.qtd_por_alt})` : undefined}
                         onBlur={(e) => mudarQtd(i, e.target.value)} className={`${inp} w-24 text-right`}
                       />
                     </div>
@@ -343,7 +343,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
                   <div className="mt-2 pl-[60px] space-y-1">
                     {falta > 0 ? (
                       <p className="text-xs text-red-700 bg-red-50 rounded px-2 py-1 inline-block">
-                        Não há material suficiente: pedido {fmtQ(i.quantidade)}, disponível {fmtQ(Math.max(0, disp) + aprovado(i))}. Faltam {fmtQ(falta)}.
+                        Não há material suficiente: pedido {formatarQtd(i.quantidade, a)}, disponível {formatarQtd(Math.max(0, disp) + aprovado(i), a)}. Faltam {formatarQtd(falta, a)}.
                       </p>
                     ) : (
                       <p className="text-xs text-green-700">Stock suficiente.</p>
@@ -410,9 +410,9 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
                   {thumb(a)}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm">{a.nome}</p>
-                    <p className="text-xs text-[#6B6B76]">{a.codigo} · stock {evento.empresa}: {fmtQ(stockEmpresa(a.id, E))} · disponível no dia: {fmtQ(disp)}</p>
+                    <p className="text-xs text-[#6B6B76]">{a.codigo} · stock {evento.empresa}: {formatarQtd(stockEmpresa(a.id, E), a)} · disponível no dia: {formatarQtd(disp, a)}</p>
                   </div>
-                  <input className={`${inp} w-20 text-right`} inputMode="decimal" placeholder="Qtd" value={qtdNova[a.id] ?? ""} onChange={(e) => setQtdNova({ ...qtdNova, [a.id]: e.target.value })} />
+                  <input className={`${inp} w-20 text-right`} inputMode="text" placeholder={a.unidade_alt ? `Qtd ou ex. 2 ${a.unidade_alt}` : "Qtd"} value={qtdNova[a.id] ?? ""} onChange={(e) => setQtdNova({ ...qtdNova, [a.id]: e.target.value })} />
                   <button onClick={() => adicionar(a)} className="h-9 rounded-lg bg-brand-500 text-white text-sm font-medium px-3 hover:bg-brand-600">Reservar</button>
                 </div>
               );

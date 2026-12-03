@@ -3,7 +3,7 @@
 import HistoricoRegisto from "@/components/HistoricoRegisto";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import { enviarFoto, urlsAssinadas, type Armazem, type Artigo, type Categoria, type Empresa, type Subgrupo } from "@/lib/inventario";
+import { CATEGORIAS_COM_UNIDADE_ALT, enviarFoto, formatarQtd, lerQtd, urlsAssinadas, type Armazem, type Artigo, type Categoria, type Empresa, type Subgrupo } from "@/lib/inventario";
 
 const campo = "h-9 w-full rounded-lg border border-[#E7E6F0] bg-white px-2 text-sm";
 
@@ -34,6 +34,8 @@ export default function ArtigoForm({
     Object.fromEntries(armazens.map((a) => [a.id, String(minInicial[a.id] ?? 0)]))
   );
   const [unidade, setUnidade] = useState(artigo?.unidade ?? "");
+  const [unidadeAlt, setUnidadeAlt] = useState(artigo?.unidade_alt ?? "");
+  const [qtdAlt, setQtdAlt] = useState(artigo?.qtd_por_alt != null ? String(artigo.qtd_por_alt) : "");
   const [preco, setPreco] = useState(artigo?.preco_unitario != null ? String(artigo.preco_unitario) : "");
   const [ficheiro, setFicheiro] = useState<File | null>(null);
   const [previa, setPrevia] = useState<string>("");
@@ -57,6 +59,10 @@ export default function ArtigoForm({
   async function guardar() {
     if (!supabase) return;
     if (!nome.trim()) return setErro("Indica o nome do artigo.");
+    const usaAlt = CATEGORIAS_COM_UNIDADE_ALT.includes(categoria.nome);
+    const fAlt = Number(qtdAlt.replace(",", "."));
+    if (usaAlt && (unidadeAlt.trim() !== "" || qtdAlt.trim() !== "") && (!unidadeAlt.trim() || !(fAlt > 0)))
+      return setErro("Para usar uma unidade alternativa indica o nome (ex.: CX) e quantas unidades base tem (ex.: 24).");
     setAGuardar(true);
     setErro("");
     try {
@@ -64,6 +70,8 @@ export default function ArtigoForm({
         nome: nome.trim(), subgrupo_id: subId ? Number(subId) : null, colecao: colecao.trim() || null,
         material: material.trim() || null, cor: cor.trim() || null, notas: notas.trim() || null, ativo,
         unidade: unidade.trim() || null,
+        unidade_alt: usaAlt && unidadeAlt.trim() ? unidadeAlt.trim() : null,
+        qtd_por_alt: usaAlt && unidadeAlt.trim() ? fAlt : null,
         preco_unitario: preco.trim() === "" ? null : Number(preco.replace(",", ".")) || 0,
       };
       let id = artigo?.id ?? 0;
@@ -82,9 +90,10 @@ export default function ArtigoForm({
         if (error) throw new Error(error.message);
         id = (data as any).id;
       }
+      const altAtual = { unidade_alt: unidadeAlt.trim() || null, qtd_por_alt: Number(qtdAlt.replace(",", ".")) || null };
       const linhas = armazens.map((a) => ({
-        artigo_id: id, armazem_id: a.id, quantidade: Number(String(stock[a.id]).replace(",", ".")) || 0,
-        stock_minimo: Number(String(minimo[a.id]).replace(",", ".")) || 0, atualizado_em: new Date().toISOString(),
+        artigo_id: id, armazem_id: a.id, quantidade: lerQtd(String(stock[a.id]), altAtual),
+        stock_minimo: lerQtd(String(minimo[a.id]), altAtual), atualizado_em: new Date().toISOString(),
       }));
       const { error: e2 } = await supabase.from("inv_stock").upsert(linhas, { onConflict: "artigo_id,armazem_id" });
       if (e2) throw new Error(e2.message);
@@ -153,6 +162,21 @@ export default function ArtigoForm({
           <label className="text-xs text-[#6B6B76]">Unidade
             <input className={campo} value={unidade} onChange={(e) => setUnidade(e.target.value)} placeholder="ex.: 1 kg, cx, un" />
           </label>
+          {CATEGORIAS_COM_UNIDADE_ALT.includes(categoria.nome) && (
+            <>
+              <label className="text-xs text-[#6B6B76]">Unidade alternativa
+                <input className={campo} value={unidadeAlt} onChange={(e) => setUnidadeAlt(e.target.value)} placeholder="ex.: CX" />
+              </label>
+              <label className="text-xs text-[#6B6B76]">Unidades base por unidade alternativa
+                <input className={campo} inputMode="decimal" value={qtdAlt} onChange={(e) => setQtdAlt(e.target.value)} placeholder="ex.: 24" />
+              </label>
+              {unidadeAlt.trim() && Number(qtdAlt.replace(",", ".")) > 0 && (
+                <p className="col-span-2 text-[11px] text-[#6B6B76] -mt-1">
+                  1 {unidadeAlt.trim()} = {qtdAlt} {unidade.trim() || "unidades"}. Nos campos de stock podes escrever, por exemplo, «5 {unidadeAlt.trim()}» e a app converte.
+                </p>
+              )}
+            </>
+          )}
           <label className="text-xs text-[#6B6B76]">Preço unitário (€)
             <input className={campo} inputMode="decimal" value={preco} onChange={(e) => setPreco(e.target.value)} />
           </label>
@@ -168,6 +192,9 @@ export default function ArtigoForm({
               <span className="pb-2">{empresas.find((e) => e.id === a.empresa_id)?.nome} — {a.nome}</span>
               <label>Stock
                 <input className={campo} inputMode="decimal" value={stock[a.id] ?? "0"} onChange={(e) => setStock({ ...stock, [a.id]: e.target.value })} />
+                {Number(qtdAlt.replace(",", ".")) > 0 && unidadeAlt.trim() && (
+                  <span className="text-[10px]">= {formatarQtd(lerQtd(String(stock[a.id] ?? "0"), { unidade_alt: unidadeAlt.trim(), qtd_por_alt: Number(qtdAlt.replace(",", ".")) }), { unidade_alt: unidadeAlt.trim(), qtd_por_alt: Number(qtdAlt.replace(",", ".")) })}</span>
+                )}
               </label>
               <label>Mínimo
                 <input className={campo} inputMode="decimal" value={minimo[a.id] ?? "0"} onChange={(e) => setMinimo({ ...minimo, [a.id]: e.target.value })} />
