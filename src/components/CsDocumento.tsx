@@ -146,7 +146,7 @@ export default function CsDocumento({
             {bloco("Observações e outras notas", c.observacoes)}
 
             {anexos.map((a, i) => (
-              <div key={i} style={{ breakBefore: "page", paddingTop: "2mm" }}>
+              <div key={i} data-nova-pagina="1" style={{ breakBefore: "page", paddingTop: "2mm" }}>
                 <p className="text-[9px] mb-1">Anexo {i + 1} · {a.nome}</p>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={a.url} alt={a.nome} style={{ width: "100%", maxHeight: "235mm", objectFit: "contain" }} />

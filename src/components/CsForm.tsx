@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import CsDocumento from "@/components/CsDocumento";
+import CsPdfPreview from "@/components/CsPdfPreview";
+import { ehTelemovel } from "@/lib/csPdf";
 import TarefasEvento from "@/components/TarefasEvento";
 import CsAnexos from "@/components/CsAnexos";
 import { listarAnexos, type Anexo } from "@/lib/csAnexos";
@@ -46,12 +48,14 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
   const [versoes, setVersoes] = useState<VersaoResumo[]>([]);
   const [momentosLista, setMomentosLista] = useState<string[]>([]);
   const [paraImprimir, setParaImprimir] = useState<VersaoResumo | null>(null);
+  const [preview, setPreview] = useState<VersaoResumo | null>(null);
   const [anexosPrint, setAnexosPrint] = useState<Anexo[]>([]);
 
   // Vai buscar os anexos atuais e só depois abre a impressão.
   async function pedirImpressao(v: VersaoResumo) {
     setAnexosPrint(await listarAnexos(pipelineId));
-    setParaImprimir(v);
+    if (ehTelemovel()) setPreview(v);
+    else setParaImprimir(v);
   }
 
   const assinatura = (c: CsConteudo, e: string) => JSON.stringify({ c, e });
@@ -415,6 +419,13 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
       <div className="hidden print:block cs-print">
         <CsDocumento {...docParaImprimir} anexos={anexosPrint} />
       </div>
+      {preview && (
+        <CsPdfPreview
+          doc={{ numero: numero || "###-####", versao: preview.versao, estado: preview.estado, cabecalho: preview.cabecalho, conteudo: preview.conteudo }}
+          anexos={anexosPrint}
+          onFechar={() => setPreview(null)}
+        />
+      )}
     </>
   );
 }
