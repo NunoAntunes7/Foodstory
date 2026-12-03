@@ -1,5 +1,6 @@
 "use client";
 
+import { filtroDepartamentos, gruposDe } from "@/lib/grupos";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -35,12 +36,12 @@ export default function HomePage() {
 
       if (utilizador) {
         setNome(utilizador.nome);
-        const { data: g } = await supabase.from("utilizadores").select("grupo").eq("id", utilizador.id).maybeSingle();
-        const grupo: string | null = (g as any)?.grupo ?? null;
+        const { data: g } = await supabase.from("utilizadores").select("grupos, grupo").eq("id", utilizador.id).maybeSingle();
+        const meusGrupos = gruposDe(g as any);
         const contar = async () => {
           if (!supabase) return;
           // as minhas + as do meu departamento que ainda ninguém assumiu
-          const dep = grupo ? `,and(responsavel_id.is.null,departamento.eq.${grupo})` : "";
+          const dep = filtroDepartamentos(meusGrupos);
           const { count } = await supabase
             .from("tarefas")
             .select("id", { count: "exact", head: true })
