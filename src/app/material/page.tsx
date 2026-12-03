@@ -296,9 +296,9 @@ export default function MaterialSemanaPage() {
           <thead>
             <tr>
               <th className="sticky top-0 left-0 z-40 bg-[#FAFAFD] text-left text-xs text-[#6B6B76] p-2 w-[280px] min-w-[280px] max-w-[280px] border-b border-[#E7E6F0]">Descrição</th>
-              <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[90px] min-w-[90px] border-b border-l border-[#E7E6F0] text-right" style={{ left: 280 }}>Total semana</th>
-              <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[90px] min-w-[90px] border-b border-[#E7E6F0] text-right" style={{ left: 370 }}>Stock {empresa}</th>
-              <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[90px] min-w-[90px] border-b border-r-2 border-[#C9C8D6] text-right" style={{ left: 460 }} title="Stock menos o pior dia da semana">Livre</th>
+              <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[45px] min-w-[45px] max-w-[45px] border-b border-l border-[#E7E6F0] text-center text-[10px] leading-tight font-medium" style={{ left: 280 }}>Total semana</th>
+              <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[45px] min-w-[45px] max-w-[45px] border-b border-[#E7E6F0] text-center text-[10px] leading-tight font-medium" style={{ left: 325 }}>Stock {empresa}</th>
+              <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[45px] min-w-[45px] max-w-[45px] border-b border-r-2 border-[#C9C8D6] text-center text-[10px] leading-tight font-medium" style={{ left: 370 }} title="Stock menos o pior dia da semana">Livre</th>
               {eventos.map((ev) => (
                 <th key={ev.id} className="sticky top-0 z-20 bg-[#FAFAFD] text-xs p-2 min-w-[130px] max-w-[160px] border-b border-l border-[#E7E6F0] align-top text-left">
                   <a href={`/pipeline/${ev.id}/material`} className="text-brand-500 hover:underline block truncate" title={`${ev.cliente} — abrir a lista do evento`}>{ev.cliente}</a>
@@ -326,11 +326,11 @@ export default function MaterialSemanaPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="sticky z-10 bg-white p-2 w-[90px] min-w-[90px] text-right border-b border-l border-[#F1F0F7]" style={{ left: 280 }}>{c.total ? fmtQ(c.total) : ""}</td>
-                  <td className="sticky z-10 bg-white p-2 w-[90px] min-w-[90px] text-right border-b border-[#F1F0F7] text-[#6B6B76]" style={{ left: 370 }}>{fmtQ(c.stock)}</td>
+                  <td className="sticky z-10 bg-white p-1 w-[45px] min-w-[45px] max-w-[45px] text-center border-b border-l border-[#F1F0F7]" style={{ left: 280 }}>{c.total ? fmtQ(c.total) : ""}</td>
+                  <td className="sticky z-10 bg-white p-1 w-[45px] min-w-[45px] max-w-[45px] text-center border-b border-[#F1F0F7] text-[#6B6B76]" style={{ left: 325 }}>{fmtQ(c.stock)}</td>
                   <td
-                    className={`sticky z-10 bg-white p-2 w-[90px] min-w-[90px] text-right font-medium border-b border-r-2 border-[#C9C8D6] ${c.livre < 0 ? "text-red-600" : ""}`}
-                    style={{ left: 460 }}
+                    className={`sticky z-10 bg-white p-1 w-[45px] min-w-[45px] max-w-[45px] text-center font-medium border-b border-r-2 border-[#C9C8D6] ${c.livre < 0 ? "text-red-600" : ""}`}
+                    style={{ left: 370 }}
                     title={c.diaPior ? `Pior dia: ${diaPt(c.diaPior)} (${fmtQ(c.pior)} em uso)` : ""}
                   >
                     {fmtQ(c.livre)}
