@@ -4,16 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { lerQtd, lerTudo, norm, urlsAssinadas } from "@/lib/inventario";
-import { CATEGORIAS_MATERIAL, diaPt, fmtQ, inicioSemana } from "@/lib/material";
+import { CATEGORIAS_MATERIAL, FONTES, armazemNaFonte, diaPt, empresaDaFonte, fmtQ, fonteDoEvento, inicioSemana } from "@/lib/material";
 import { gruposDe } from "@/lib/grupos";
 
 type Art = { id: number; codigo: string; nome: string; categoria_id: number; subgrupo_id: number | null; thumb_path: string | null; unidade: string | null; unidade_alt: string | null; qtd_por_alt: number | null; ativo: boolean };
-type Ev = { id: number; data: string; status: string; cliente: string; pax: number | null; tipo: string | null; local: string | null; listaId: number | null };
+type Ev = { id: number; data: string; fonte: string; status: string; cliente: string; pax: number | null; tipo: string | null; local: string | null; listaId: number | null };
 type Emprestimo = { quantidade: number; estado: string; empresa_origem_id: number };
 type Cel = { itemId: number; qtd: number; recebido: number }; // recebido = aprovado de outras empresas
 
 const inp = "h-8 rounded border border-[#E7E6F0] bg-white px-1 text-sm text-right";
-const EMPRESAS = ["Foodstory", "Vandelli", "Regium"];
 
 function somarDias(dia: string, n: number) {
   const d = new Date(`${dia}T12:00:00`);
@@ -32,13 +31,13 @@ export default function MaterialSemanaPage() {
   const [erro, setErro] = useState("");
   const [meuId, setMeuId] = useState<number | null>(null);
   const [grupos, setGrupos] = useState<string[]>([]);
-  const [empresa, setEmpresa] = useState<string>("Foodstory");
+  const [fontes, setFontes] = useState<string[]>(["Foodstory"]);
   const [dia, setDia] = useState<string>(hojeISO());
   const [incluirNaoGanhos, setIncluirNaoGanhos] = useState(false);
   const [empresas, setEmpresas] = useState<{ id: number; nome: string }[]>([]);
   const [categorias, setCategorias] = useState<{ id: number; nome: string }[]>([]);
   const [artigos, setArtigos] = useState<Art[]>([]);
-  const [stockEmp, setStockEmp] = useState<Record<number, Record<number, number>>>({});
+  const [stockEmp, setStockEmp] = useState<Record<number, Record<string, number>>>({}); // artigo -> fonte -> qtd
   const [eventos, setEventos] = useState<Ev[]>([]);
   const [celulas, setCelulas] = useState<Record<string, Cel>>({}); // `${pipelineId}:${artigoId}`
   const [saidas, setSaidas] = useState<{ dia: string; artigo_id: number; qtd: number }[]>([]); // empréstimos desta empresa a outras
@@ -50,21 +49,22 @@ export default function MaterialSemanaPage() {
   const [urls, setUrls] = useState<Record<string, string>>({});
 
   const podeEditar = grupos.includes("Operações") || grupos.includes("Direção");
-  const emp = empresas.find((e) => e.nome === empresa) ?? null;
+  const rotulo = fontes.join(" + ");
+  const fontesKey = fontes.join("|");
   const { ini, fim } = useMemo(() => inicioSemana(dia), [dia]);
 
   // Parâmetros ?dia=&empresa= (vindos da lista de um evento) e empresa habitual do utilizador.
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     if (p.get("dia")) setDia(p.get("dia")!);
-    if (p.get("empresa")) setEmpresa(p.get("empresa")!);
+    if (p.get("fonte") || p.get("empresa")) setFontes((p.get("fonte") ?? p.get("empresa"))!.split(",").filter((f) => FONTES.includes(f)));
     else
       (async () => {
         if (!supabase) return;
         const { data: s } = await supabase.auth.getSession();
         if (!s.session) return;
         const { data } = await supabase.from("utilizadores").select("empresa").eq("auth_user_id", s.session.user.id).maybeSingle();
-        if ((data as any)?.empresa) setEmpresa((data as any).empresa);
+        if ((data as any)?.empresa && FONTES.includes((data as any).empresa)) setFontes([(data as any).empresa]);
       })();
   }, []);
 
@@ -81,67 +81,79 @@ export default function MaterialSemanaPage() {
         lerTudo<{ id: number; nome: string }>("inv_empresas", "id, nome", "id"),
         lerTudo<{ id: number; nome: string }>("inv_categorias", "id, nome", "id"),
         lerTudo<Art>("inv_artigos", "id, codigo, nome, categoria_id, subgrupo_id, thumb_path, unidade, unidade_alt, qtd_por_alt, ativo", "id"),
-        lerTudo<{ id: number; empresa_id: number; ativo: boolean }>("inv_armazens", "id, empresa_id, ativo", "id"),
+        lerTudo<{ id: number; empresa_id: number; nome: string; ativo: boolean }>("inv_armazens", "id, empresa_id, nome, ativo", "id"),
         lerTudo<{ artigo_id: number; armazem_id: number; quantidade: number }>("inv_stock", "artigo_id, armazem_id, quantidade", "artigo_id"),
       ]);
       setEmpresas(emps);
       setCategorias(cats);
       setArtigos(arts);
-      const dono = new Map(armazens.filter((a) => a.ativo).map((a) => [a.id, a.empresa_id]));
-      const m: Record<number, Record<number, number>> = {};
+      const arm = new Map(armazens.filter((x) => x.ativo).map((x) => [x.id, x]));
+      const m: Record<number, Record<string, number>> = {};
       st.forEach((r) => {
-        const e = dono.get(r.armazem_id);
-        if (e) ((m[r.artigo_id] ??= {})[e] = (m[r.artigo_id]?.[e] ?? 0) + Number(r.quantidade));
+        const x = arm.get(r.armazem_id);
+        const en = emps.find((y) => y.id === x?.empresa_id)?.nome;
+        if (!x || !en) return;
+        fontes.forEach((f) => {
+          if (armazemNaFonte(f, en, x.nome)) (m[r.artigo_id] ??= {})[f] = (m[r.artigo_id]?.[f] ?? 0) + Number(r.quantidade);
+        });
       });
       setStockEmp(m);
 
-      // Eventos da empresa na semana.
+      // Eventos da semana das fontes escolhidas (o CCB é um filtro à parte dentro da Foodstory).
+      const empresasSel = Array.from(new Set(fontes.map(empresaDaFonte)));
       let q = supabase
         .from("pipeline")
-        .select("id, data, status, n_pax, tipo_servico, espaco, cliente_final:clientes!pipeline_cliente_final_id_fkey(nome)")
-        .eq("empresa", empresa).gte("data", ini).lte("data", fim).order("data");
+        .select("id, data, empresa, status, n_pax, tipo_servico, espaco, cat_espaco:categorias_espaco(nome), cliente_final:clientes!pipeline_cliente_final_id_fkey(nome)")
+        .in("empresa", empresasSel).gte("data", ini).lte("data", fim).order("data");
       if (!incluirNaoGanhos) q = q.eq("status", "Ganho");
-      const { data: evs, error: ee } = await q;
+      const { data: evsTodos, error: ee } = await q;
       if (ee) throw new Error(ee.message);
-      const ids = (evs ?? []).map((x: any) => x.id as number);
+      const evs = (evsTodos ?? []).filter((x: any) => fontes.includes(fonteDoEvento(x.empresa, x.cat_espaco?.nome)));
+      const ids = evs.map((x: any) => x.id as number);
 
       const cel: Record<string, Cel> = {};
       const listaPorEvento = new Map<number, number>();
       if (ids.length) {
         const { data: listas, error: el } = await supabase
           .from("lista_material")
-          .select("id, pipeline_id, lista_material_itens(id, artigo_id, quantidade, lista_material_emprestimos(quantidade, estado))")
+          .select("id, pipeline_id, lista_material_itens(id, artigo_id, quantidade, lista_material_emprestimos(quantidade, estado, empresa_origem_id))")
           .in("pipeline_id", ids);
         if (el) throw new Error(el.message);
+        const idsEmpSel = new Set(emps.filter((e) => empresasSel.includes(e.nome)).map((e) => e.id));
         (listas ?? []).forEach((l: any) => {
           listaPorEvento.set(l.pipeline_id, l.id);
           (l.lista_material_itens ?? []).forEach((i: any) => {
-            const recebido = ((i.lista_material_emprestimos ?? []) as Emprestimo[]).filter((x) => x.estado === "Aprovado").reduce((s, x) => s + Number(x.quantidade), 0);
+            // só conta como "recebido de fora" o que vem de empresas que não estão na seleção
+            const recebido = ((i.lista_material_emprestimos ?? []) as Emprestimo[])
+              .filter((x) => x.estado === "Aprovado" && !idsEmpSel.has(x.empresa_origem_id))
+              .reduce((t, x) => t + Number(x.quantidade), 0);
             cel[`${l.pipeline_id}:${i.artigo_id}`] = { itemId: i.id, qtd: Number(i.quantidade), recebido };
           });
         });
       }
       setCelulas(cel);
       setEventos(
-        (evs ?? []).map((x: any) => ({
-          id: x.id, data: String(x.data).slice(0, 10), status: x.status, pax: x.n_pax, tipo: x.tipo_servico ?? null, local: x.espaco ?? null, cliente: x.cliente_final?.nome ?? "Evento",
+        evs.map((x: any) => ({
+          id: x.id, data: String(x.data).slice(0, 10), fonte: fonteDoEvento(x.empresa, x.cat_espaco?.nome), status: x.status, pax: x.n_pax,
+          tipo: x.tipo_servico ?? null, local: x.espaco ?? null, cliente: x.cliente_final?.nome ?? "Evento",
           listaId: listaPorEvento.get(x.id) ?? null,
         }))
       );
 
-      // Stock desta empresa emprestado (aprovado) a eventos de outras empresas, nesta semana.
-      const eid = emps.find((x) => x.nome === empresa)?.id;
+      // Stock das fontes escolhidas emprestado (aprovado) a eventos que não estão na seleção, nesta semana.
+      const origens = emps.filter((x) => fontes.includes(x.nome));
       const fora: { dia: string; artigo_id: number; qtd: number }[] = [];
-      if (eid) {
+      if (origens.length) {
         const { data: emp2 } = await supabase
           .from("lista_material_emprestimos")
-          .select("quantidade, lista_material_itens(artigo_id, lista_material(pipeline:pipeline(data, empresa)))")
-          .eq("empresa_origem_id", eid).eq("estado", "Aprovado");
+          .select("quantidade, lista_material_itens(artigo_id, lista_material(pipeline:pipeline(data, empresa, cat_espaco:categorias_espaco(nome))))")
+          .in("empresa_origem_id", origens.map((x) => x.id)).eq("estado", "Aprovado");
         (emp2 ?? []).forEach((x: any) => {
           const p = x.lista_material_itens?.lista_material?.pipeline;
           if (!p) return;
           const d = String(p.data).slice(0, 10);
-          if (p.empresa !== empresa && d >= ini && d <= fim) fora.push({ dia: d, artigo_id: x.lista_material_itens.artigo_id, qtd: Number(x.quantidade) });
+          if (!fontes.includes(fonteDoEvento(p.empresa, p.cat_espaco?.nome)) && d >= ini && d <= fim)
+            fora.push({ dia: d, artigo_id: x.lista_material_itens.artigo_id, qtd: Number(x.quantidade) });
         });
       }
       setSaidas(fora);
@@ -150,7 +162,7 @@ export default function MaterialSemanaPage() {
       setErro(x.message + " (os ficheiros lista_material.sql e utilizadores_grupos.sql já foram corridos?)");
     }
     setCarregado(true);
-  }, [empresa, ini, fim, incluirNaoGanhos, router]);
+  }, [fontesKey, ini, fim, incluirNaoGanhos, router]);
 
   useEffect(() => {
     carregar();
@@ -165,7 +177,7 @@ export default function MaterialSemanaPage() {
   // Para cada artigo: total da semana, pior dia e stock livre (stock - pior dia).
   const calc = useCallback(
     (a: Art) => {
-      const stock = emp ? stockEmp[a.id]?.[emp.id] ?? 0 : 0;
+      const stock = fontes.reduce((t, f) => t + (stockEmp[a.id]?.[f] ?? 0), 0);
       const porDia = new Map<string, number>();
       let total = 0;
       eventos.forEach((ev) => {
@@ -187,7 +199,7 @@ export default function MaterialSemanaPage() {
       return { stock, total, pior, diaPior, livre: stock - pior };
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [eventos, celulas, rascunho, saidas, stockEmp, emp]
+    [eventos, celulas, rascunho, saidas, stockEmp, fontesKey]
   );
 
   async function gravar(ev: Ev, a: Art) {
@@ -248,7 +260,7 @@ export default function MaterialSemanaPage() {
       .sort((x, y) => ((soEmFalta || soComQtd) ? x.categoria_id - y.categoria_id : 0) || x.nome.localeCompare(y.nome))
       .slice(0, 300);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [artigos, categorias, catSel, pesquisa, soComQtd, soEmFalta, eventos, celulas, rascunho, saidas, stockEmp, emp]);
+  }, [artigos, categorias, catSel, pesquisa, soComQtd, soEmFalta, eventos, celulas, rascunho, saidas, stockEmp, fontesKey]);
 
   useEffect(() => {
     const caminhos = linhas.map((a) => a.thumb_path).filter((p): p is string => !!p && !urls[p]);
@@ -269,13 +281,24 @@ export default function MaterialSemanaPage() {
     <main className="px-4 py-6 max-w-[1600px] mx-auto">
       <h1 className="text-2xl font-medium">Lista de Material</h1>
       <p className="text-sm text-[#6B6B76] mb-3">
-        Eventos da semana da empresa escolhida, com o stock existente. Ao alocar quantidades a cada evento, o stock livre desce na hora.
+        Eventos da semana das fontes escolhidas (Foodstory, CCB, Vandelli, Regium; podes juntar várias), com o stock existente. Ao alocar quantidades a cada evento, o stock livre desce na hora.
       </p>
 
       <div className="flex flex-wrap items-center gap-2 mb-3">
-        <select className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-2 text-sm" value={empresa} onChange={(e) => setEmpresa(e.target.value)}>
-          {EMPRESAS.map((e) => <option key={e}>{e}</option>)}
-        </select>
+        <div className="flex gap-1" title="Escolhe uma ou mais: o stock somado é o das fontes escolhidas">
+          {FONTES.map((f) => {
+            const ativa = fontes.includes(f);
+            return (
+              <button
+                key={f}
+                onClick={() => setFontes((atuais) => (ativa ? (atuais.length > 1 ? atuais.filter((x) => x !== f) : atuais) : [...atuais, f]))}
+                className={`h-9 rounded-lg border px-3 text-sm font-medium ${ativa ? "border-brand-500 bg-brand-500 text-white" : "border-[#E7E6F0] bg-white text-[#4A4A55]"}`}
+              >
+                {f}
+              </button>
+            );
+          })}
+        </div>
         <button className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm" onClick={() => setDia(somarDias(ini, -7))}>←</button>
         <span className="text-sm font-medium">{diaPt(ini)} a {diaPt(fim)}</span>
         <button className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm" onClick={() => setDia(somarDias(ini, 7))}>→</button>
@@ -289,12 +312,12 @@ export default function MaterialSemanaPage() {
       {!podeEditar && <p className="text-xs rounded-lg bg-[#F7F7FB] px-3 py-2 mb-3">Só Operações e Direção podem alterar as quantidades.</p>}
       {erro && <p className="text-sm text-red-600 mb-3">{erro}</p>}
       {eventos.length === 0 && (
-        <p className="text-sm text-[#6B6B76] mb-3">Sem eventos {incluirNaoGanhos ? "" : "adjudicados "}da {empresa} nesta semana.</p>
+        <p className="text-sm text-[#6B6B76] mb-3">Sem eventos {incluirNaoGanhos ? "" : "adjudicados "}de {rotulo} nesta semana.</p>
       )}
       {(emFalta > 0 || soEmFalta) && (
         <div className="rounded-xl border border-red-200 bg-red-50 text-red-800 text-sm px-4 py-3 mb-3">
           <div className="flex items-center justify-between gap-3 flex-wrap">
-            <span>{emFalta} {emFalta === 1 ? "artigo ultrapassa" : "artigos ultrapassam"} o stock da {empresa} em algum dia desta semana (em todas as categorias).</span>
+            <span>{emFalta} {emFalta === 1 ? "artigo ultrapassa" : "artigos ultrapassam"} o stock de {rotulo} em algum dia desta semana (em todas as categorias).</span>
             <button onClick={() => setSoEmFalta((v) => !v)} className="h-8 rounded-lg bg-red-600 text-white text-xs font-medium px-3 hover:bg-red-700">
               {soEmFalta ? "Voltar a ver todas as linhas" : "Ver só estas linhas"}
             </button>
@@ -324,12 +347,13 @@ export default function MaterialSemanaPage() {
             <tr>
               <th className="sticky top-0 left-0 z-40 bg-[#FAFAFD] text-left text-xs text-[#6B6B76] p-2 w-[280px] min-w-[280px] max-w-[280px] border-b border-[#E7E6F0]">Descrição</th>
               <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[45px] min-w-[45px] max-w-[45px] border-b border-l border-[#E7E6F0] text-center text-[10px] leading-tight font-medium" style={{ left: 280 }}>Total semana</th>
-              <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[45px] min-w-[45px] max-w-[45px] border-b border-[#E7E6F0] text-center text-[10px] leading-tight font-medium" style={{ left: 325 }}>Stock {empresa}</th>
+              <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[45px] min-w-[45px] max-w-[45px] border-b border-[#E7E6F0] text-center text-[10px] leading-tight font-medium" style={{ left: 325 }}>Stock {rotulo}</th>
               <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[45px] min-w-[45px] max-w-[45px] border-b border-r-2 border-[#C9C8D6] text-center text-[10px] leading-tight font-medium" style={{ left: 370 }} title="Stock menos o pior dia da semana">Livre</th>
               {eventos.map((ev) => (
                 <th key={ev.id} className="sticky top-0 z-20 bg-[#FAFAFD] text-xs p-2 min-w-[130px] max-w-[160px] border-b border-l border-[#E7E6F0] align-top text-left">
                   <a href={`/pipeline/${ev.id}/material`} className="text-brand-500 hover:underline block truncate" title={`${ev.cliente} — abrir a lista do evento`}>{ev.cliente}</a>
                   <span className="block text-[#6B6B76] font-normal">{DIAS[(new Date(`${ev.data}T12:00:00`).getDay() + 6) % 7]} {diaPt(ev.data).slice(0, 5)} · {ev.pax ?? "—"} pax</span>
+                  {fontes.length > 1 && <span className="block text-[10px] font-medium text-brand-500">{ev.fonte}</span>}
                   {ev.tipo && <span className="block font-medium truncate" title={ev.tipo}>{ev.tipo}</span>}
                   {ev.local && <span className="block text-[#6B6B76] font-normal truncate" title={ev.local}>{ev.local}</span>}
                   {ev.status !== "Ganho" && <span className="block text-[10px] text-yellow-700">{ev.status}</span>}
@@ -388,7 +412,7 @@ export default function MaterialSemanaPage() {
         </table>
       </div>
       <p className="text-xs text-[#6B6B76] mt-2">
-        «Livre» = stock da {empresa} menos o pior dia da semana (o material volta ao armazém no fim de cada evento). Valores a vermelho = não chega.
+        «Livre» = stock de {rotulo} menos o pior dia da semana (o material volta ao armazém no fim de cada evento). Valores a vermelho = não chega.
         Pedidos de stock a outra empresa fazem-se na lista de cada evento (clica no nome do evento).
       </p>
     </main>
