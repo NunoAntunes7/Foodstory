@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { lerTudo, norm, urlsAssinadas, type Armazem, type Artigo, type Categoria, type Empresa, type Subgrupo } from "@/lib/inventario";
@@ -27,6 +27,8 @@ export default function InventarioPage() {
   const [fArm, setFArm] = useState("Todos");
   const [soComStock, setSoComStock] = useState(false);
   const [semFoto, setSemFoto] = useState(false);
+  const [quebradas, setQuebradas] = useState<Set<string>>(new Set());
+  const tentadas = useRef<Set<string>>(new Set());
   const [editar, setEditar] = useState<Artigo | null | undefined>(undefined); // undefined = fechado
 
   const carregar = useCallback(async () => {
@@ -173,7 +175,25 @@ export default function InventarioPage() {
               <tr key={a.id} onClick={() => setEditar(a)} className={`border-t border-[#F1F0F7] cursor-pointer hover:bg-[#FAFAFD] ${a.ativo ? "" : "opacity-50"}`}>
                 <td className="p-1">
                   <div className="w-12 h-12 rounded bg-[#F1F0F7] flex items-center justify-center overflow-hidden">
-                    {a.thumb_path && urls[a.thumb_path] ? <img src={urls[a.thumb_path]} alt="" loading="lazy" className="w-full h-full object-cover" /> : <span className="text-[10px] text-[#A3A3AE]">—</span>}
+                    {a.thumb_path && urls[a.thumb_path] && !quebradas.has(a.thumb_path) ? (
+                      <img
+                        src={urls[a.thumb_path]} alt="" loading="lazy" className="w-full h-full object-cover"
+                        onError={() => {
+                          // a ligação pode ter expirado: pede outra uma vez; se voltar a falhar, mostra «!»
+                          const p = a.thumb_path!;
+                          setQuebradas((q) => new Set(q).add(p));
+                          urlsAssinadas([p]).then((m) => {
+                            if (m[p]) {
+                              setUrls((u) => ({ ...u, ...m }));
+                              if (!tentadas.current.has(p)) {
+                                tentadas.current.add(p);
+                                setQuebradas((q) => { const n = new Set(q); n.delete(p); return n; });
+                              }
+                            }
+                          });
+                        }}
+                      />
+                    ) : a.thumb_path ? <span className="text-[10px] text-red-500" title="Não foi possível carregar a imagem">!</span> : <span className="text-[10px] text-[#A3A3AE]">—</span>}
                   </div>
                 </td>
                 <td className="p-2 text-xs text-[#6B6B76]">{a.codigo}</td>
