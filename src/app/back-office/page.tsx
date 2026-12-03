@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import BackOfficeInventario from "@/components/BackOfficeInventario";
+import BackOfficeUtilizadores from "@/components/BackOfficeUtilizadores";
 
 type Opcao = { id: number; nome: string; ativo: boolean };
 
@@ -147,7 +148,7 @@ export default function BackOfficePage() {
             key={l.chave}
             onClick={() => setSel(l.chave)}
             className={`h-9 rounded-lg border px-3 text-sm ${
-              sel !== "__inventario" && l.chave === lista.chave ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"
+              sel !== "__inventario" && sel !== "__utilizadores" && l.chave === lista.chave ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"
             }`}
           >
             {l.titulo}
@@ -161,9 +162,19 @@ export default function BackOfficePage() {
         >
           Inventário
         </button>
+        <button
+          onClick={() => setSel("__utilizadores")}
+          className={`h-9 rounded-lg border px-3 text-sm ${
+            sel === "__utilizadores" ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"
+          }`}
+        >
+          Utilizadores
+        </button>
       </div>
 
-      {sel === "__inventario" ? (
+      {sel === "__utilizadores" ? (
+        <BackOfficeUtilizadores />
+      ) : sel === "__inventario" ? (
         <BackOfficeInventario />
       ) : (
       <div className="rounded-xl border border-[#E7E6F0] bg-white p-4">
