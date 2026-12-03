@@ -242,10 +242,10 @@ export default function MaterialSemanaPage() {
     const catsMaterial = new Set(categorias.filter((c) => CATEGORIAS_MATERIAL.includes(c.nome)).map((c) => c.id));
     return artigos
       // «Só em falta» mostra as linhas em falta de todas as categorias
-      .filter((a) => a.ativo && (soEmFalta ? catsMaterial.has(a.categoria_id) : a.categoria_id === cat?.id) && (!q || norm(`${a.nome} ${a.codigo}`).includes(q)))
+      .filter((a) => a.ativo && ((soEmFalta || soComQtd) ? catsMaterial.has(a.categoria_id) : a.categoria_id === cat?.id) && (!q || norm(`${a.nome} ${a.codigo}`).includes(q)))
       .filter((a) => !soComQtd || soEmFalta || eventos.some((ev) => qtdDe(ev, a) > 0))
       .filter((a) => !soEmFalta || eventos.some((ev) => `${ev.id}:${a.id}` in rascunho) || (eventos.some((ev) => qtdDe(ev, a) > 0) && calc(a).livre < 0))
-      .sort((x, y) => (soEmFalta ? x.categoria_id - y.categoria_id : 0) || x.nome.localeCompare(y.nome))
+      .sort((x, y) => ((soEmFalta || soComQtd) ? x.categoria_id - y.categoria_id : 0) || x.nome.localeCompare(y.nome))
       .slice(0, 300);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [artigos, categorias, catSel, pesquisa, soComQtd, soEmFalta, eventos, celulas, rascunho, saidas, stockEmp, emp]);
@@ -309,7 +309,13 @@ export default function MaterialSemanaPage() {
           </button>
         ))}
         <input className="h-8 rounded-lg border border-[#E7E6F0] px-2 text-sm w-56 ml-2" placeholder="Pesquisar artigo" value={pesquisa} onChange={(e) => setPesquisa(e.target.value)} />
-        <label className="text-xs text-[#6B6B76] flex items-center gap-1"><input type="checkbox" checked={soComQtd} onChange={(e) => setSoComQtd(e.target.checked)} />Só com quantidade</label>
+        <button
+          onClick={() => setSoComQtd((v) => !v)}
+          className={`h-8 rounded-lg border px-3 text-xs font-medium ${soComQtd ? "border-brand-500 bg-brand-500 text-white" : "border-[#E7E6F0] bg-white text-[#4A4A55]"}`}
+          title="Mostra, de todas as categorias, as linhas com quantidade em qualquer evento"
+        >
+          {soComQtd ? "A mostrar só linhas com quantidade (clica para ver tudo)" : "Mostrar só linhas com quantidade"}
+        </button>
       </div>
 
       <div className="rounded-xl border border-[#E7E6F0] bg-white overflow-auto max-h-[70vh]">
@@ -343,6 +349,7 @@ export default function MaterialSemanaPage() {
                       </div>
                       <div className="min-w-0">
                         <p className="truncate max-w-[220px]" title={a.nome}>{a.nome}</p>
+                        {(soComQtd || soEmFalta) && <p className="text-[10px] text-brand-500">{categorias.find((c) => c.id === a.categoria_id)?.nome}</p>}
                         <p className="text-[10px] text-[#6B6B76]">{a.codigo}{a.unidade ? ` · ${a.unidade}` : ""}{a.unidade_alt ? ` · 1 ${a.unidade_alt} = ${a.qtd_por_alt}` : ""}</p>
                       </div>
                     </div>
