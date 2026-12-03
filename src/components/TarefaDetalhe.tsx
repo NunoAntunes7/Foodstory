@@ -1,5 +1,6 @@
 "use client";
 
+import HistoricoRegisto from "@/components/HistoricoRegisto";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { DEPARTAMENTOS, ESTADOS, PRIORIDADES, dataPt, type Tarefa } from "@/lib/tarefas";
@@ -89,6 +90,7 @@ export default function TarefaDetalhe({
       <div className="w-full max-w-2xl rounded-xl bg-white p-5 my-6" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 mb-1">
           <h2 className="text-base font-medium">{t.titulo}</h2>
+          <HistoricoRegisto tabela="tarefas" registoId={t.id} className="ml-auto h-8 rounded-lg border border-[#E7E6F0] px-3 text-xs hover:border-brand-400" />
           <button onClick={onFechar} className="h-8 w-8 rounded hover:bg-[#F1F0F7]" aria-label="Fechar">×</button>
         </div>
         <p className="text-xs text-[#6B6B76] mb-4">

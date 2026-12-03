@@ -1,5 +1,6 @@
 "use client";
 
+import HistoricoRegisto from "@/components/HistoricoRegisto";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { enviarFoto, urlsAssinadas, type Armazem, type Artigo, type Categoria, type Empresa, type Subgrupo } from "@/lib/inventario";
@@ -100,7 +101,17 @@ export default function ArtigoForm({
       <div className="bg-white rounded-xl w-full max-w-xl p-5 my-6" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-base font-medium">{artigo ? `${artigo.codigo} · Editar artigo` : `Novo artigo · ${categoria.nome}`}</h2>
-          <button onClick={onFechar} className="text-sm text-[#6B6B76]">Fechar</button>
+          <div className="flex items-center gap-3">
+            {artigo && (
+              <HistoricoRegisto
+                tabela="inv_artigos"
+                registoId={artigo.id}
+                extras={[{ tabela: "inv_stock", prefixo: `${artigo.id}/`, rotulo: "stock" }]}
+                className="h-8 rounded-lg border border-[#E7E6F0] px-3 text-xs hover:border-brand-400"
+              />
+            )}
+            <button onClick={onFechar} className="text-sm text-[#6B6B76]">Fechar</button>
+          </div>
         </div>
 
         <div className="flex gap-4 mb-4">

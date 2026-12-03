@@ -9,7 +9,7 @@ import { menuItems } from "@/lib/mockData";
 const SEM_SHELL = ["/login", "/definir-password"];
 
 // Áreas já construídas. As restantes aparecem no menu como "em breve".
-const DISPONIVEIS = ["/calendario", "/pipeline", "/cs", "/inventario", "/key-figures", "/tarefas", "/back-office"];
+const DISPONIVEIS = ["/calendario", "/pipeline", "/cs", "/inventario", "/auditoria", "/key-figures", "/tarefas", "/back-office"];
 
 type Separador = { id: number; src: string; path: string; titulo: string };
 
@@ -26,6 +26,7 @@ function tituloDe(path: string): string {
   if (path.startsWith("/tarefas")) return "Tarefas";
   if (path === "/cs") return "CS";
   if (path.startsWith("/inventario")) return "Inventário";
+  if (path.startsWith("/auditoria")) return "Registo de alterações";
   const item = menuItems.find((m) => path.startsWith(m.href));
   return item ? item.label : path;
 }

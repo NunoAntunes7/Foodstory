@@ -1,5 +1,6 @@
 "use client";
 
+import HistoricoRegisto from "@/components/HistoricoRegisto";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
@@ -510,6 +511,9 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
         <a href="/pipeline" className="text-xs text-[#6B6B76] hover:underline">← Pipeline</a>
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <h1 className="text-xl font-medium mt-1">{modoEdicao ? "Editar evento" : "Novo evento"}</h1>
+          {modoEdicao && (
+            <HistoricoRegisto tabela="pipeline" registoId={eventoId as number} />
+          )}
           {modoEdicao && (
             <a
               href={`/pipeline/${eventoId}/cs`}
