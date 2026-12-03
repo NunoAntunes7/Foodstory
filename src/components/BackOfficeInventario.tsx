@@ -19,6 +19,8 @@ export default function BackOfficeInventario() {
   const [catSel, setCatSel] = useState<number | null>(null);
   const [novoSub, setNovoSub] = useState("");
   const [progresso, setProgresso] = useState("");
+  const [falhas, setFalhas] = useState<{ nome: string; motivo: string }[]>([]);
+  const [soQueFaltam, setSoQueFaltam] = useState(true);
 
   const carregar = useCallback(async () => {
     try {
@@ -51,19 +53,38 @@ export default function BackOfficeInventario() {
 
   async function importarFotos(files: FileList | null) {
     if (!supabase || !files || files.length === 0) return;
-    const { data } = await supabase.from("inv_artigos").select("id, codigo");
-    const porCodigo = new Map((data ?? []).map((a: any) => [String(a.codigo).toUpperCase(), a.id as number]));
-    let ok = 0, semArtigo = 0, falhas = 0;
+    setFalhas([]);
+    const { data } = await supabase.from("inv_artigos").select("id, codigo, thumb_path");
+    const porCodigo = new Map((data ?? []).map((a: any) => [String(a.codigo).toUpperCase(), a as { id: number; thumb_path: string | null }]));
     const lista = Array.from(files);
-    for (let i = 0; i < lista.length; i++) {
-      const f = lista[i];
-      setProgresso(`A enviar ${i + 1} de ${lista.length}…`);
-      const codigo = f.name.replace(/\.[^.]+$/, "").toUpperCase();
-      const id = porCodigo.get(codigo);
-      if (!id) { semArtigo++; continue; }
-      try { await enviarFoto(id, codigo, f); ok++; } catch { falhas++; }
+    const semArtigo: string[] = [];
+    const erros: { nome: string; motivo: string }[] = [];
+    let ok = 0, saltadas = 0, feitas = 0;
+    const fila = lista.filter((f) => {
+      const art = porCodigo.get(f.name.replace(/\.[^.]+$/, "").trim().toUpperCase());
+      if (!art) { semArtigo.push(f.name); return false; }
+      if (soQueFaltam && art.thumb_path) { saltadas++; return false; }
+      return true;
+    });
+    // 3 envios em paralelo
+    let pos = 0;
+    async function trabalhador() {
+      while (pos < fila.length) {
+        const f = fila[pos++];
+        const codigo = f.name.replace(/\.[^.]+$/, "").trim().toUpperCase();
+        try {
+          await enviarFoto(porCodigo.get(codigo)!.id, codigo, f);
+          ok++;
+        } catch (e: any) {
+          erros.push({ nome: f.name, motivo: e?.message ?? "erro" });
+        }
+        feitas++;
+        setProgresso(`A enviar… ${feitas} de ${fila.length}`);
+      }
     }
-    setProgresso(`Concluído: ${ok} fotos importadas${semArtigo ? `, ${semArtigo} sem artigo correspondente` : ""}${falhas ? `, ${falhas} com erro` : ""}.`);
+    await Promise.all([trabalhador(), trabalhador(), trabalhador()]);
+    setFalhas([...erros, ...semArtigo.map((n) => ({ nome: n, motivo: "não existe nenhum artigo com este código" }))]);
+    setProgresso(`Concluído: ${ok} fotos importadas${saltadas ? `, ${saltadas} já tinham foto` : ""}${erros.length ? `, ${erros.length} com erro` : ""}${semArtigo.length ? `, ${semArtigo.length} sem artigo` : ""}.`);
   }
 
   const caixa = "rounded-xl border border-[#E7E6F0] bg-white p-4 mb-4";
@@ -145,8 +166,17 @@ export default function BackOfficeInventario() {
         <p className="text-xs text-[#6B6B76] mb-2">
           Seleciona os ficheiros da pasta «inventario_fotos» (o nome de cada um é o código do artigo, ex. BUF0006.jpg). São reduzidos e enviados um a um.
         </p>
+        <label className="text-xs text-[#6B6B76] flex items-center gap-1 mb-2">
+          <input type="checkbox" checked={soQueFaltam} onChange={(e) => setSoQueFaltam(e.target.checked)} />
+          Saltar os artigos que já têm foto (para repetir só as que falharam)
+        </label>
         <input type="file" accept="image/*" multiple onChange={(e) => importarFotos(e.target.files)} className="text-sm" />
         {progresso && <p className="text-sm mt-2">{progresso}</p>}
+        {falhas.length > 0 && (
+          <ul className="mt-2 max-h-48 overflow-auto text-xs text-red-700 space-y-0.5">
+            {falhas.map((f, i) => <li key={i}><b>{f.nome}</b>: {f.motivo}</li>)}
+          </ul>
+        )}
       </section>
     </div>
   );
