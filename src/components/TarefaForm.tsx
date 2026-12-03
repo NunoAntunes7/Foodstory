@@ -71,7 +71,8 @@ export default function TarefaForm({
     setErro("");
     if (!supabase) return;
     if (!titulo.trim()) return setErro("Escreve o texto da tarefa.");
-    if (!responsavel) return setErro("Escolhe a quem atribuis a tarefa.");
+    if (!responsavel) return setErro("Escolhe a quem (pessoa ou departamento) atribuis a tarefa.");
+    const paraDepartamento = responsavel.startsWith("d:");
     if (!pipelineIdFixo && tipoEvento === "evento" && !evento) return setErro("Escolhe o evento, ou muda para Geral.");
     setAGuardar(true);
     const { error } = await supabase.from("tarefas").insert({
@@ -79,8 +80,8 @@ export default function TarefaForm({
       descricao: notas.trim() || null,
       prazo: prazo || null,
       pipeline_id: pipelineIdFixo ?? (tipoEvento === "evento" ? evento!.id : null),
-      responsavel_id: Number(responsavel),
-      departamento: departamento || null,
+      responsavel_id: paraDepartamento ? null : Number(responsavel.slice(2)),
+      departamento: paraDepartamento ? responsavel.slice(2) : departamento || null,
       estado,
       prioridade,
       criado_por: meuId,
@@ -152,12 +153,17 @@ export default function TarefaForm({
           <label className={rotulo}>Atribuir a *</label>
           <select className={campo} value={responsavel} onChange={(e) => setResponsavel(e.target.value)}>
             <option value="">Escolhe…</option>
-            {utilizadores.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+            <optgroup label="Departamento (todas as pessoas do grupo)">
+              {DEPARTAMENTOS.map((d) => <option key={d} value={`d:${d}`}>Departamento {d}</option>)}
+            </optgroup>
+            <optgroup label="Pessoa">
+              {utilizadores.map((u) => <option key={u.id} value={`u:${u.id}`}>{u.nome}</option>)}
+            </optgroup>
           </select>
         </div>
         <div>
           <label className={rotulo}>Departamento</label>
-          <select className={campo} value={departamento} onChange={(e) => setDepartamento(e.target.value)}>
+          <select className={campo} value={responsavel.startsWith("d:") ? responsavel.slice(2) : departamento} disabled={responsavel.startsWith("d:")} onChange={(e) => setDepartamento(e.target.value)}>
             <option value="">—</option>
             {DEPARTAMENTOS.map((d) => <option key={d} value={d}>{d}</option>)}
           </select>

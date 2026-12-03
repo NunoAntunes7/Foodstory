@@ -3,7 +3,7 @@
 import HistoricoRegisto from "@/components/HistoricoRegisto";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
-import { DEPARTAMENTOS, ESTADOS, PRIORIDADES, dataPt, type Tarefa } from "@/lib/tarefas";
+import { DEPARTAMENTOS, ESTADOS, PRIORIDADES, dataPt, lerDestino, valorDestino, type Tarefa } from "@/lib/tarefas";
 
 type Nota = { id: number; texto: string; criado_em: string; autor: string };
 type Log = { id: number; data_hora: string; tipo: string; campo: string | null; anterior: string | null; novo: string | null; utilizador: string };
@@ -115,14 +115,33 @@ export default function TarefaDetalhe({
             <label className={rotulo}>Atribuída a</label>
             <select
               className={campo}
-              value={t.responsavel_id}
-              onChange={(e) => {
-                const id = Number(e.target.value);
-                alterar("responsavel_id", id, { responsavel_id: id, responsavel_nome: utilizadores.find((u) => u.id === id)?.nome ?? "—" });
+              value={valorDestino(t)}
+              onChange={async (e) => {
+                if (!supabase || !e.target.value) return;
+                const { coluna, parcial } = lerDestino(e.target.value, utilizadores, t.departamento);
+                const { error } = await supabase.from("tarefas").update(coluna).eq("id", t.id);
+                if (error) return setErro(error.message);
+                onAlterada(t.id, parcial);
+                carregar();
               }}
             >
-              {utilizadores.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+              <optgroup label="Departamento">
+                {DEPARTAMENTOS.map((d) => <option key={d} value={`d:${d}`}>Departamento {d}</option>)}
+              </optgroup>
+              <optgroup label="Pessoa">
+                {utilizadores.map((u) => <option key={u.id} value={`u:${u.id}`}>{u.nome}</option>)}
+              </optgroup>
             </select>
+            {!t.responsavel_id && meuId && (
+              <button type="button" className="mt-1 text-xs text-brand-500 hover:underline" onClick={async () => {
+                if (!supabase) return;
+                const { coluna, parcial } = lerDestino(`u:${meuId}`, utilizadores, t.departamento);
+                const { error } = await supabase.from("tarefas").update(coluna).eq("id", t.id);
+                if (error) return setErro(error.message);
+                onAlterada(t.id, parcial);
+                carregar();
+              }}>Assumir esta tarefa</button>
+            )}
           </div>
           <div>
             <label className={rotulo}>Departamento</label>

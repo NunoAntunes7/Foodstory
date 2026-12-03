@@ -5,7 +5,7 @@ import Link from "next/link";
 import TarefaDetalhe from "@/components/TarefaDetalhe";
 import { supabase } from "@/lib/supabaseClient";
 import { abrirEmNovoSeparador } from "@/lib/tabs";
-import { ESTADOS, dataPt, type Tarefa } from "@/lib/tarefas";
+import { ESTADOS, DEPARTAMENTOS, dataPt, lerDestino, valorDestino, type Tarefa } from "@/lib/tarefas";
 
 const COR_PRIORIDADE: Record<string, string> = {
   Normal: "bg-[#F1F0F7] text-[#6B6B76]",
@@ -54,10 +54,11 @@ export default function TarefaCard({
     await supabase.from("tarefas").update({ prazo: prazo || null }).eq("id", t.id);
     onAlterada(t.id, { prazo: prazo || null });
   }
-  async function reatribuir(id: number) {
-    if (!supabase) return;
-    await supabase.from("tarefas").update({ responsavel_id: id }).eq("id", t.id);
-    onAlterada(t.id, { responsavel_id: id, responsavel_nome: utilizadores.find((u) => u.id === id)?.nome ?? "—" });
+  async function reatribuir(valor: string) {
+    if (!supabase || !valor) return;
+    const { coluna, parcial } = lerDestino(valor, utilizadores, t.departamento);
+    await supabase.from("tarefas").update(coluna).eq("id", t.id);
+    onAlterada(t.id, parcial);
   }
 
   const caminho = `/pipeline/${t.pipeline_id}/editar`;
@@ -105,9 +106,19 @@ export default function TarefaCard({
           {ESTADOS.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
         <input type="date" value={t.prazo ?? ""} onChange={(e) => mudarPrazo(e.target.value)} title="Data de conclusão" className="h-8 rounded-lg border border-[#E7E6F0] px-2 text-xs" />
-        <select value={t.responsavel_id} onChange={(e) => reatribuir(Number(e.target.value))} className="h-8 rounded-lg border border-[#E7E6F0] px-2 text-xs" title="Atribuído a">
-          {utilizadores.map((u) => <option key={u.id} value={u.id}>Para {u.nome}</option>)}
+        <select value={valorDestino(t)} onChange={(e) => reatribuir(e.target.value)} className="h-8 rounded-lg border border-[#E7E6F0] px-2 text-xs" title="Atribuído a">
+          <optgroup label="Departamento">
+            {DEPARTAMENTOS.map((d) => <option key={d} value={`d:${d}`}>Para Departamento {d}</option>)}
+          </optgroup>
+          <optgroup label="Pessoa">
+            {utilizadores.map((u) => <option key={u.id} value={`u:${u.id}`}>Para {u.nome}</option>)}
+          </optgroup>
         </select>
+        {!t.responsavel_id && meuId && !fechada && (
+          <button onClick={() => reatribuir(`u:${meuId}`)} className="h-8 rounded-lg bg-brand-500 text-white px-3 text-xs font-medium hover:bg-brand-600">
+            Assumir
+          </button>
+        )}
         {t.pipeline_id && t.titulo.startsWith("Criar CS") && (
           <Link
             href={`/pipeline/${t.pipeline_id}/cs`}
