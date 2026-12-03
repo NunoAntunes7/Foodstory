@@ -18,6 +18,8 @@ export default function InventarioPage() {
   const [empresas, setEmpresas] = useState<Empresa[]>([]);
   const [artigos, setArtigos] = useState<Artigo[]>([]);
   const [stock, setStock] = useState<Record<number, Record<number, number>>>({}); // artigo -> armazém -> qtd
+  const [minimos, setMinimos] = useState<Record<number, Record<number, number>>>({});
+  const [soAbaixo, setSoAbaixo] = useState(false);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [catId, setCatId] = useState<number | null>(null);
   const [pesquisa, setPesquisa] = useState("");
@@ -38,7 +40,7 @@ export default function InventarioPage() {
         lerTudo<Armazem>("inv_armazens", "*", "id"),
         lerTudo<Empresa>("inv_empresas", "*", "id"),
         lerTudo<Artigo>("inv_artigos", "*", "id"),
-        lerTudo<{ artigo_id: number; armazem_id: number; quantidade: number }>("inv_stock", "artigo_id, armazem_id, quantidade", "artigo_id"),
+        lerTudo<{ artigo_id: number; armazem_id: number; quantidade: number; stock_minimo: number }>("inv_stock", "artigo_id, armazem_id, quantidade, stock_minimo", "artigo_id"),
       ]);
       setCategorias(c.filter((x) => x.ativo));
       setSubgrupos(s);
@@ -46,8 +48,13 @@ export default function InventarioPage() {
       setEmpresas(e);
       setArtigos(art);
       const m: Record<number, Record<number, number>> = {};
-      st.forEach((r) => ((m[r.artigo_id] ??= {})[r.armazem_id] = Number(r.quantidade)));
+      const mm: Record<number, Record<number, number>> = {};
+      st.forEach((r) => {
+        (m[r.artigo_id] ??= {})[r.armazem_id] = Number(r.quantidade);
+        (mm[r.artigo_id] ??= {})[r.armazem_id] = Number(r.stock_minimo ?? 0);
+      });
       setStock(m);
+      setMinimos(mm);
       setCatId((atual) => atual ?? c.find((x) => x.ativo)?.id ?? null);
       setErro("");
     } catch (x: any) {
@@ -68,6 +75,12 @@ export default function InventarioPage() {
     return m[Number(fArm)] ?? 0;
   };
 
+  const minimo = (id: number) => {
+    const m = minimos[id] ?? {};
+    if (fArm === "Todos") return Object.values(m).reduce((x, y) => x + y, 0);
+    return m[Number(fArm)] ?? 0;
+  };
+
   const doCat = useMemo(() => artigos.filter((a) => a.categoria_id === catId), [artigos, catId]);
   const subsCat = useMemo(() => subgrupos.filter((s) => s.categoria_id === catId), [subgrupos, catId]);
 
@@ -79,6 +92,7 @@ export default function InventarioPage() {
         if (q && !norm(`${a.nome} ${a.codigo} ${a.colecao ?? ""} ${a.material ?? ""} ${a.cor ?? ""}`).includes(q)) return false;
         if (soComStock && total(a.id) <= 0) return false;
         if (semFoto && a.thumb_path) return false;
+        if (soAbaixo && !(minimo(a.id) > 0 && total(a.id) < minimo(a.id))) return false;
         return true;
       })
       .sort((x, y) => {
@@ -87,7 +101,7 @@ export default function InventarioPage() {
         return sx.localeCompare(sy) || x.nome.localeCompare(y.nome);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doCat, pesquisa, fSub, fArm, soComStock, semFoto, stock, subgrupos]);
+  }, [doCat, pesquisa, fSub, fArm, soComStock, semFoto, soAbaixo, stock, minimos, subgrupos]);
 
   // Miniaturas só dos artigos visíveis (máx. 150 de cada vez).
   const visiveis = lista.slice(0, 150);
@@ -142,6 +156,7 @@ export default function InventarioPage() {
         </select>
         <label className="text-xs text-[#6B6B76] flex items-center gap-1"><input type="checkbox" checked={soComStock} onChange={(e) => setSoComStock(e.target.checked)} />Só com stock</label>
         <label className="text-xs text-[#6B6B76] flex items-center gap-1"><input type="checkbox" checked={semFoto} onChange={(e) => setSemFoto(e.target.checked)} />Só sem foto</label>
+        <label className="text-xs text-[#6B6B76] flex items-center gap-1"><input type="checkbox" checked={soAbaixo} onChange={(e) => setSoAbaixo(e.target.checked)} />Abaixo do mínimo</label>
         <span className="text-xs text-[#6B6B76] ml-auto">{lista.length} artigos{lista.length > 150 ? " (a mostrar 150; afina a pesquisa)" : ""}</span>
       </div>
 
@@ -150,7 +165,7 @@ export default function InventarioPage() {
           <thead className="bg-[#FAFAFD] text-xs text-[#6B6B76] text-left">
             <tr>
               <th className="p-2 w-16">Foto</th><th className="p-2">Código</th><th className="p-2">Artigo</th>
-              <th className="p-2">Subgrupo</th><th className="p-2">Detalhes</th><th className="p-2 text-right">Stock</th>
+              <th className="p-2">Subgrupo</th><th className="p-2">Detalhes</th><th className="p-2 text-right">Stock</th><th className="p-2 text-right">Mínimo</th>
             </tr>
           </thead>
           <tbody>
@@ -164,11 +179,12 @@ export default function InventarioPage() {
                 <td className="p-2 text-xs text-[#6B6B76]">{a.codigo}</td>
                 <td className="p-2 font-medium">{a.nome}</td>
                 <td className="p-2 text-xs text-[#6B6B76]">{subgrupos.find((s) => s.id === a.subgrupo_id)?.nome ?? ""}</td>
-                <td className="p-2 text-xs text-[#6B6B76]">{[a.colecao, a.material, a.cor].filter(Boolean).join(" · ")}</td>
-                <td className="p-2 text-right font-medium">{fmt(total(a.id))}</td>
+                <td className="p-2 text-xs text-[#6B6B76]">{[a.unidade, a.colecao, a.material, a.cor].filter(Boolean).join(" · ")}</td>
+                <td className={`p-2 text-right font-medium ${minimo(a.id) > 0 && total(a.id) < minimo(a.id) ? "text-red-600" : ""}`}>{fmt(total(a.id))}</td>
+                <td className="p-2 text-right text-[#6B6B76]">{minimo(a.id) > 0 ? fmt(minimo(a.id)) : "—"}</td>
               </tr>
             ))}
-            {lista.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-[#6B6B76]">Sem artigos.</td></tr>}
+            {lista.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-[#6B6B76]">Sem artigos.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -181,6 +197,7 @@ export default function InventarioPage() {
           armazens={armazens}
           empresas={empresas}
           stockInicial={editar ? stock[editar.id] ?? {} : {}}
+          minInicial={editar ? minimos[editar.id] ?? {} : {}}
           onFechar={() => setEditar(undefined)}
           onGuardado={() => { setEditar(undefined); setUrls({}); carregar(); }}
         />
