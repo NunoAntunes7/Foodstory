@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { formatarQtd, lerQtd, lerTudo, norm, urlsAssinadas } from "@/lib/inventario";
 import {
-  CATEGORIAS_MATERIAL, aprovado, armazemNaFonte, consumoEmpresa, diaPt, fonteDoEvento, FONTES, fmtQ, inicioSemana, pendente,
+  CATEGORIAS_MATERIAL, COR_ESTADO_LISTA, ESTADOS_LISTA, aprovado, armazemNaFonte, consumoEmpresa, diaPt, fonteDoEvento, FONTES, fmtQ, inicioSemana, pendente,
   type Emprestimo, type EventoSemana, type Item,
 } from "@/lib/material";
 import { gruposDe } from "@/lib/grupos";
@@ -33,6 +33,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
   const [artigos, setArtigos] = useState<Art[]>([]);
   const [stockF, setStockF] = useState<Record<number, Record<string, number>>>({}); // artigo -> fonte -> qtd
   const [stock, setStock] = useState<Record<number, Record<number, number>>>({}); // artigo -> empresa -> qtd
+  const [estadoLista, setEstadoLista] = useState<string>("Inicial");
   const [listaId, setListaId] = useState<number | null>(null);
   const [itens, setItens] = useState<Item[]>([]);
   const [semana, setSemana] = useState<EventoSemana[]>([]);
@@ -95,7 +96,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
       });
       setStockF(mf);
 
-      const sel = "id, pipeline_id, lista_material_itens(id, lista_id, artigo_id, quantidade, nota, lista_material_emprestimos(id, item_id, empresa_origem_id, quantidade, estado, pedido_em))";
+      const sel = "id, pipeline_id, estado, lista_material_itens(id, lista_id, artigo_id, quantidade, nota, lista_material_emprestimos(id, item_id, empresa_origem_id, quantidade, estado, pedido_em))";
       const mapItem = (i: any): Item => ({
         id: i.id, lista_id: i.lista_id, artigo_id: i.artigo_id, quantidade: Number(i.quantidade), nota: i.nota,
         emprestimos: (i.lista_material_emprestimos ?? []).map((x: any) => ({ ...x, quantidade: Number(x.quantidade) })) as Emprestimo[],
@@ -103,6 +104,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
 
       const { data: minha } = await supabase.from("lista_material").select(sel).eq("pipeline_id", pipelineId).maybeSingle();
       setListaId((minha as any)?.id ?? null);
+      setEstadoLista((minha as any)?.estado ?? "Inicial");
       setItens(((minha as any)?.lista_material_itens ?? []).map(mapItem));
 
       // Outros eventos da mesma semana (segunda a domingo) que já têm lista.
@@ -176,6 +178,24 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
     return (data as any).id;
   }
 
+  // Muda o estado da lista e acompanha a tarefa "Criar Lista de Material".
+  async function mudarEstadoLista(novo: string) {
+    if (!supabase) return;
+    const lid = await garantirLista();
+    if (!lid) return;
+    const { error } = await supabase.from("lista_material").update({ estado: novo }).eq("id", lid);
+    if (error) return setErro(error.message);
+    setEstadoLista(novo);
+    setErro("");
+    if (novo === "Concluída") {
+      await supabase.from("tarefas").update({ estado: "Concluída", concluido_em: new Date().toISOString(), concluido_por: meuId })
+        .eq("pipeline_id", pipelineId).like("titulo", "Criar Lista de Material%").neq("estado", "Concluída");
+    } else if (novo === "Em planeamento") {
+      await supabase.from("tarefas").update({ estado: "Em curso", concluido_em: null, concluido_por: null })
+        .eq("pipeline_id", pipelineId).like("titulo", "Criar Lista de Material%").in("estado", ["Por fazer", "Concluída"]);
+    }
+  }
+
   async function adicionar(a: Art) {
     if (!supabase) return;
     const q = lerQtd(String(qtdNova[a.id] ?? ""), a);
@@ -184,6 +204,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
     if (!lid) return;
     const { error } = await supabase.from("lista_material_itens").insert({ lista_id: lid, artigo_id: a.id, quantidade: q });
     if (error) return setErro(error.code === "23505" ? `«${a.nome}» já está na lista.` : error.message);
+    if (estadoLista === "Inicial") await mudarEstadoLista("Em planeamento"); // primeiro material: sai do estado Inicial
     setQtdNova((x) => ({ ...x, [a.id]: "" }));
     setErro("");
     carregar();
@@ -343,6 +364,15 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
         <a href={`/material?dia=${evento.data}&fonte=${encodeURIComponent(evento.fonte)}`} className="h-9 rounded-lg border border-[#E4E4E0] bg-white text-sm px-3 flex items-center hover:border-brand-400">
           Ver semana
         </a>
+        <select
+          value={estadoLista}
+          disabled={!podeEditar}
+          onChange={(e) => mudarEstadoLista(e.target.value)}
+          className={`h-9 rounded-lg border border-[#E4E4E0] px-3 text-sm font-medium ${COR_ESTADO_LISTA[estadoLista] ?? ""}`}
+          title="Estado da lista de material"
+        >
+          {ESTADOS_LISTA.map((s) => <option key={s} value={s}>{s}</option>)}
+        </select>
         <button
           onClick={pedirImpressao}
           disabled={gruposImpressao.length === 0}

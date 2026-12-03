@@ -3,6 +3,13 @@ export const CATEGORIAS_MATERIAL = [
   "Mobiliário", "Material de Cozinha", "Material Buffet", "Material de Sala", "Material Diverso", "Produtos de Limpeza", "Bebidas",
 ];
 
+export const ESTADOS_LISTA = ["Inicial", "Em planeamento", "Concluída"] as const;
+export const COR_ESTADO_LISTA: Record<string, string> = {
+  Inicial: "bg-[#EFEFEC] text-[#4A4A4A]",
+  "Em planeamento": "bg-blue-100 text-blue-800",
+  "Concluída": "bg-green-100 text-green-800",
+};
+
 export type Emprestimo = {
   id: number; item_id: number; empresa_origem_id: number; quantidade: number;
   estado: "Pendente" | "Aprovado" | "Recusado"; pedido_em: string;

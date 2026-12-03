@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { lerQtd, lerTudo, norm, urlsAssinadas } from "@/lib/inventario";
-import { CATEGORIAS_MATERIAL, FONTES, armazemNaFonte, diaPt, empresaDaFonte, fmtQ, fonteDoEvento, inicioSemana } from "@/lib/material";
+import { CATEGORIAS_MATERIAL, COR_ESTADO_LISTA, FONTES, armazemNaFonte, diaPt, empresaDaFonte, fmtQ, fonteDoEvento, inicioSemana } from "@/lib/material";
 import { gruposDe } from "@/lib/grupos";
 
 type Art = { id: number; codigo: string; nome: string; categoria_id: number; subgrupo_id: number | null; thumb_path: string | null; unidade: string | null; unidade_alt: string | null; qtd_por_alt: number | null; ativo: boolean };
-type Ev = { id: number; data: string; fonte: string; status: string; cliente: string; pax: number | null; tipo: string | null; local: string | null; listaId: number | null };
+type Ev = { id: number; data: string; fonte: string; status: string; cliente: string; pax: number | null; tipo: string | null; local: string | null; listaId: number | null; estadoLista: string };
 type Emprestimo = { quantidade: number; estado: string; empresa_origem_id: number };
 type Cel = { itemId: number; qtd: number; recebido: number }; // recebido = aprovado de outras empresas
 
@@ -113,15 +113,17 @@ export default function MaterialSemanaPage() {
 
       const cel: Record<string, Cel> = {};
       const listaPorEvento = new Map<number, number>();
+      const estadoPorEvento = new Map<number, string>();
       if (ids.length) {
         const { data: listas, error: el } = await supabase
           .from("lista_material")
-          .select("id, pipeline_id, lista_material_itens(id, artigo_id, quantidade, lista_material_emprestimos(quantidade, estado, empresa_origem_id))")
+          .select("id, pipeline_id, estado, lista_material_itens(id, artigo_id, quantidade, lista_material_emprestimos(quantidade, estado, empresa_origem_id))")
           .in("pipeline_id", ids);
         if (el) throw new Error(el.message);
         const idsEmpSel = new Set(emps.filter((e) => empresasSel.includes(e.nome)).map((e) => e.id));
         (listas ?? []).forEach((l: any) => {
           listaPorEvento.set(l.pipeline_id, l.id);
+          estadoPorEvento.set(l.pipeline_id, l.estado ?? "Inicial");
           (l.lista_material_itens ?? []).forEach((i: any) => {
             // só conta como "recebido de fora" o que vem de empresas que não estão na seleção
             const recebido = ((i.lista_material_emprestimos ?? []) as Emprestimo[])
@@ -136,7 +138,7 @@ export default function MaterialSemanaPage() {
         evs.map((x: any) => ({
           id: x.id, data: String(x.data).slice(0, 10), fonte: fonteDoEvento(x.empresa, x.cat_espaco?.nome), status: x.status, pax: x.n_pax,
           tipo: x.tipo_servico ?? null, local: x.espaco ?? null, cliente: x.cliente_final?.nome ?? "Evento",
-          listaId: listaPorEvento.get(x.id) ?? null,
+          listaId: listaPorEvento.get(x.id) ?? null, estadoLista: estadoPorEvento.get(x.id) ?? "Inicial",
         }))
       );
 
@@ -233,7 +235,8 @@ export default function MaterialSemanaPage() {
         if (error) erroGrava = error.message;
         else {
           lid = (data as any).id as number;
-          setEventos((l) => l.map((x) => (x.id === ev.id ? { ...x, listaId: lid } : x)));
+          setEventos((l) => l.map((x) => (x.id === ev.id ? { ...x, listaId: lid, estadoLista: "Em planeamento" } : x)));
+          await supabase.from("lista_material").update({ estado: "Em planeamento" }).eq("id", lid);
         }
       }
       if (lid && !erroGrava) {
@@ -242,6 +245,10 @@ export default function MaterialSemanaPage() {
           .select("id").single();
         if (error) erroGrava = error.message;
         else setCelulas((c) => ({ ...c, [k]: { itemId: (data as any).id, qtd: novo, recebido: c[k]?.recebido ?? 0 } }));
+        if (!error && ev.estadoLista === "Inicial") {
+          await supabase.from("lista_material").update({ estado: "Em planeamento" }).eq("id", lid);
+          setEventos((l) => l.map((x) => (x.id === ev.id ? { ...x, estadoLista: "Em planeamento" } : x)));
+        }
       }
     }
     setErro(erroGrava);
@@ -353,6 +360,7 @@ export default function MaterialSemanaPage() {
                 <th key={ev.id} className="sticky top-0 z-20 bg-[#FAFAF8] text-xs p-2 min-w-[130px] max-w-[160px] border-b border-l border-[#E4E4E0] align-top text-left">
                   <a href={`/pipeline/${ev.id}/material`} className="text-brand-500 hover:underline block truncate" title={`${ev.cliente} — abrir a lista do evento`}>{ev.cliente}</a>
                   <span className="block text-[#6B6B6B] font-normal">{DIAS[(new Date(`${ev.data}T12:00:00`).getDay() + 6) % 7]} {diaPt(ev.data).slice(0, 5)} · {ev.pax ?? "—"} pax</span>
+                  <span className={`inline-block rounded px-1.5 py-[1px] text-[10px] font-medium mt-0.5 ${COR_ESTADO_LISTA[ev.estadoLista] ?? ""}`}>{ev.estadoLista}</span>
                   {fontes.length > 1 && <span className="block text-[10px] font-medium text-brand-500">{ev.fonte}</span>}
                   {ev.tipo && <span className="block font-medium truncate" title={ev.tipo}>{ev.tipo}</span>}
                   {ev.local && <span className="block text-[#6B6B6B] font-normal truncate" title={ev.local}>{ev.local}</span>}
