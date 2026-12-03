@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
-import { lerTudo, norm, urlsAssinadas } from "@/lib/inventario";
+import { lerQtd, lerTudo, norm, urlsAssinadas } from "@/lib/inventario";
 import { CATEGORIAS_MATERIAL, diaPt, fmtQ, inicioSemana } from "@/lib/material";
 import { gruposDe } from "@/lib/grupos";
 
-type Art = { id: number; codigo: string; nome: string; categoria_id: number; subgrupo_id: number | null; thumb_path: string | null; unidade: string | null; ativo: boolean };
+type Art = { id: number; codigo: string; nome: string; categoria_id: number; subgrupo_id: number | null; thumb_path: string | null; unidade: string | null; unidade_alt: string | null; qtd_por_alt: number | null; ativo: boolean };
 type Ev = { id: number; data: string; status: string; cliente: string; pax: number | null; tipo: string | null; local: string | null; listaId: number | null };
 type Emprestimo = { quantidade: number; estado: string; empresa_origem_id: number };
 type Cel = { itemId: number; qtd: number; recebido: number }; // recebido = aprovado de outras empresas
@@ -80,7 +80,7 @@ export default function MaterialSemanaPage() {
       const [emps, cats, arts, armazens, st] = await Promise.all([
         lerTudo<{ id: number; nome: string }>("inv_empresas", "id, nome", "id"),
         lerTudo<{ id: number; nome: string }>("inv_categorias", "id, nome", "id"),
-        lerTudo<Art>("inv_artigos", "id, codigo, nome, categoria_id, subgrupo_id, thumb_path, unidade, ativo", "id"),
+        lerTudo<Art>("inv_artigos", "id, codigo, nome, categoria_id, subgrupo_id, thumb_path, unidade, unidade_alt, qtd_por_alt, ativo", "id"),
         lerTudo<{ id: number; empresa_id: number; ativo: boolean }>("inv_armazens", "id, empresa_id, ativo", "id"),
         lerTudo<{ artigo_id: number; armazem_id: number; quantidade: number }>("inv_stock", "artigo_id, armazem_id, quantidade", "artigo_id"),
       ]);
@@ -158,7 +158,7 @@ export default function MaterialSemanaPage() {
 
   const qtdDe = (ev: Ev, a: Art): number => {
     const k = `${ev.id}:${a.id}`;
-    if (k in rascunho) return Number(String(rascunho[k]).replace(",", ".")) || 0;
+    if (k in rascunho) return lerQtd(String(rascunho[k]), a);
     return celulas[k]?.qtd ?? 0;
   };
 
@@ -194,7 +194,7 @@ export default function MaterialSemanaPage() {
     if (!supabase || !podeEditar) return;
     const k = `${ev.id}:${a.id}`;
     if (!(k in rascunho)) return;
-    const novo = Number(String(rascunho[k]).replace(",", ".")) || 0;
+    const novo = lerQtd(String(rascunho[k]), a);
     const atual = celulas[k];
     const fecharRascunho = () => setRascunho((r) => { const { [k]: _, ...resto } = r; return resto; });
     if ((atual?.qtd ?? 0) === novo) {
@@ -343,7 +343,7 @@ export default function MaterialSemanaPage() {
                       </div>
                       <div className="min-w-0">
                         <p className="truncate max-w-[220px]" title={a.nome}>{a.nome}</p>
-                        <p className="text-[10px] text-[#6B6B76]">{a.codigo}{a.unidade ? ` · ${a.unidade}` : ""}</p>
+                        <p className="text-[10px] text-[#6B6B76]">{a.codigo}{a.unidade ? ` · ${a.unidade}` : ""}{a.unidade_alt ? ` · 1 ${a.unidade_alt} = ${a.qtd_por_alt}` : ""}</p>
                       </div>
                     </div>
                   </td>
@@ -363,7 +363,8 @@ export default function MaterialSemanaPage() {
                       <td key={ev.id} className="p-1 border-b border-l border-[#F1F0F7] text-right">
                         <input
                           disabled={!podeEditar}
-                          inputMode="decimal"
+                          inputMode="text"
+                          title={a.unidade_alt ? `Podes escrever, por exemplo, «2 ${a.unidade_alt}» (1 ${a.unidade_alt} = ${a.qtd_por_alt})` : undefined}
                           className={`${inp} w-full ${q > 0 && c.livre < 0 ? "border-red-300 bg-red-50" : ""}`}
                           value={k in rascunho ? rascunho[k] : q ? String(q) : ""}
                           onChange={(e) => setRascunho({ ...rascunho, [k]: e.target.value })}
