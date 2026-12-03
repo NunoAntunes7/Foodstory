@@ -1,0 +1,89 @@
+import { supabase } from "@/lib/supabaseClient";
+
+export const BUCKET_INV = "inventario";
+
+export type Categoria = { id: number; nome: string; ordem: number; ativo: boolean };
+export type Subgrupo = { id: number; categoria_id: number; nome: string; ativo: boolean };
+export type Armazem = { id: number; empresa_id: number; nome: string; ativo: boolean };
+export type Empresa = { id: number; nome: string; ativo: boolean };
+export type Artigo = {
+  id: number;
+  codigo: string;
+  categoria_id: number;
+  subgrupo_id: number | null;
+  nome: string;
+  colecao: string | null;
+  material: string | null;
+  cor: string | null;
+  notas: string | null;
+  foto_path: string | null;
+  thumb_path: string | null;
+  ativo: boolean;
+};
+
+export async function lerTudo<T>(tabela: string, colunas: string, ordem: string): Promise<T[]> {
+  if (!supabase) return [];
+  const todas: T[] = [];
+  for (let p = 0; ; p++) {
+    const { data, error } = await supabase.from(tabela).select(colunas).order(ordem).range(p * 1000, p * 1000 + 999);
+    if (error) throw new Error(error.message);
+    todas.push(...((data as unknown as T[]) ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return todas;
+}
+
+function paraJpeg(canvas: HTMLCanvasElement, q: number): Promise<Blob> {
+  return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("Falha ao comprimir."))), "image/jpeg", q));
+}
+
+async function redimensionar(bmp: ImageBitmap, lado: number, q: number): Promise<Blob> {
+  const e = Math.min(1, lado / Math.max(bmp.width, bmp.height));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(bmp.width * e));
+  c.height = Math.max(1, Math.round(bmp.height * e));
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  return paraJpeg(c, q);
+}
+
+// Foto normal (máx. 1000 px) + miniatura (máx. 240 px): poucos KB cada.
+export async function prepararFoto(file: File): Promise<{ normal: Blob; thumb: Blob }> {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const normal = await redimensionar(bmp, 1000, 0.78);
+  const thumb = await redimensionar(bmp, 240, 0.72);
+  bmp.close();
+  return { normal, thumb };
+}
+
+export async function enviarFoto(artigoId: number, codigo: string, file: File): Promise<{ foto_path: string; thumb_path: string }> {
+  if (!supabase) throw new Error("Supabase não está configurado.");
+  const { normal, thumb } = await prepararFoto(file);
+  const foto_path = `foto/${codigo}.jpg`;
+  const thumb_path = `thumb/${codigo}.jpg`;
+  const a = await supabase.storage.from(BUCKET_INV).upload(foto_path, normal, { contentType: "image/jpeg", upsert: true });
+  if (a.error) throw new Error(a.error.message);
+  const b = await supabase.storage.from(BUCKET_INV).upload(thumb_path, thumb, { contentType: "image/jpeg", upsert: true });
+  if (b.error) throw new Error(b.error.message);
+  const { error } = await supabase.from("inv_artigos").update({ foto_path, thumb_path }).eq("id", artigoId);
+  if (error) throw new Error(error.message);
+  return { foto_path, thumb_path };
+}
+
+export async function urlsAssinadas(caminhos: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  if (!supabase || caminhos.length === 0) return out;
+  for (let i = 0; i < caminhos.length; i += 200) {
+    const { data } = await supabase.storage.from(BUCKET_INV).createSignedUrls(caminhos.slice(i, i + 200), 3600);
+    (data ?? []).forEach((d) => {
+      if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
+    });
+  }
+  return out;
+}
+
+export function norm(s: string) {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
+}
