@@ -276,6 +276,9 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
             </h1>
           </div>
           <div className="flex items-center gap-2">
+            <a href={`/pipeline/${pipelineId}/material`} className="h-10 rounded-lg border border-[#E7E6F0] bg-white px-4 text-sm flex items-center hover:border-brand-400">
+              Lista de Material
+            </a>
             {csId && <HistoricoRegisto tabela="cs" registoId={csId} className="h-10 rounded-lg border border-[#E7E6F0] bg-white px-4 text-sm hover:border-brand-400" />}
             <select className="h-10 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm" value={estado} onChange={(e) => { setEstado(e.target.value); setAviso(""); }}>
               {ESTADOS_CS.map((s) => <option key={s} value={s}>{s}</option>)}

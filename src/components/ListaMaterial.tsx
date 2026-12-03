@@ -8,6 +8,7 @@ import {
   CATEGORIAS_MATERIAL, aprovado, consumoEmpresa, diaPt, fmtQ, inicioSemana, pendente,
   type Emprestimo, type EventoSemana, type Item,
 } from "@/lib/material";
+import { gruposDe } from "@/lib/grupos";
 import HistoricoRegisto from "@/components/HistoricoRegisto";
 
 type Art = { id: number; codigo: string; nome: string; categoria_id: number; subgrupo_id: number | null; thumb_path: string | null; unidade: string | null; ativo: boolean };
@@ -22,7 +23,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
   const [carregado, setCarregado] = useState(false);
   const [erro, setErro] = useState("");
   const [meuId, setMeuId] = useState<number | null>(null);
-  const [grupo, setGrupo] = useState<string | null>(null);
+  const [grupos, setGrupos] = useState<string[]>([]);
   const [evento, setEvento] = useState<Evento | null>(null);
   const [empresas, setEmpresas] = useState<Emp[]>([]);
   const [categorias, setCategorias] = useState<Cat[]>([]);
@@ -37,8 +38,8 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
   const [qtdNova, setQtdNova] = useState<Record<number, string>>({});
   const [pedir, setPedir] = useState<{ itemId: number; origem: string; qtd: string } | null>(null);
 
-  const podeEditar = grupo === "Operações" || grupo === "Direção";
-  const ehDirecao = grupo === "Direção";
+  const podeEditar = grupos.includes("Operações") || grupos.includes("Direção");
+  const ehDirecao = grupos.includes("Direção");
   const empresaEvento = empresas.find((e) => e.nome === evento?.empresa) ?? null;
 
   const carregar = useCallback(async () => {
@@ -46,9 +47,9 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
     const { data: sessao } = await supabase.auth.getSession();
     if (!sessao.session) return router.push("/login");
     try {
-      const { data: eu } = await supabase.from("utilizadores").select("id, grupo").eq("auth_user_id", sessao.session.user.id).maybeSingle();
+      const { data: eu } = await supabase.from("utilizadores").select("id, grupos, grupo").eq("auth_user_id", sessao.session.user.id).maybeSingle();
       setMeuId((eu as any)?.id ?? null);
-      setGrupo((eu as any)?.grupo ?? null);
+      setGrupos(gruposDe(eu as any));
 
       const { data: ev, error: eev } = await supabase
         .from("pipeline")
@@ -280,6 +281,9 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
       <a href={`/pipeline/${pipelineId}/editar`} className="text-xs text-[#6B6B76] hover:underline">← Evento</a>
       <div className="flex items-start justify-between flex-wrap gap-3 mt-1 mb-1">
         <h1 className="text-xl font-medium">Lista de Material · {evento.cliente}</h1>
+        <a href={`/material?dia=${evento.data}&empresa=${encodeURIComponent(evento.empresa ?? "")}`} className="h-9 rounded-lg border border-[#E7E6F0] bg-white text-sm px-3 flex items-center hover:border-brand-400">
+          Ver semana
+        </a>
         {listaId && <HistoricoRegisto tabela="lista_material" registoId={listaId} />}
       </div>
       <p className="text-sm text-[#6B6B76] mb-4">

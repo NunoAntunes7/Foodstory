@@ -1,5 +1,6 @@
 "use client";
 
+import { gruposDe } from "@/lib/grupos";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 
@@ -30,8 +31,8 @@ export default function HistoricoRegisto({
       if (!supabase) return;
       const { data: s } = await supabase.auth.getSession();
       if (!s.session) return;
-      const { data } = await supabase.from("utilizadores").select("grupo").eq("auth_user_id", s.session.user.id).maybeSingle();
-      setDirecao((data as any)?.grupo === "Direção");
+      const { data } = await supabase.from("utilizadores").select("grupos, grupo").eq("auth_user_id", s.session.user.id).maybeSingle();
+      setDirecao(gruposDe(data as any).includes("Direção"));
     })();
   }, []);
 
