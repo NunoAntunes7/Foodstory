@@ -52,6 +52,7 @@ export const menuItems = [
   { label: "Pipeline", href: "/pipeline", icon: "pipeline" },
   { label: "CS", href: "/cs", icon: "doc" },
   { label: "Inventário", href: "/inventario", icon: "box" },
+  { label: "Lista de Material", href: "/material", icon: "check" },
   { label: "Key Figures", href: "/key-figures", icon: "chart" },
   { label: "Logística", href: "/logistica", icon: "truck" },
   { label: "Financeira", href: "/financeira", icon: "invoice" },
