@@ -25,7 +25,25 @@ const LARGURA = 794; // A4 a 96 dpi
 const ALTURA = 1123;
 
 // `raiz` = contentor que tem lá dentro a tabela .cs-doc (largura 794 px).
-export async function gerarPdf(raiz: HTMLElement): Promise<PdfGerado> {
+// O html2canvas desenha o texto das células ligeiramente mais abaixo do que o browser; com `subirTexto`
+// sobe-se o texto uns pixéis (sem mudar a altura das linhas, para não desalinhar os cortes das páginas).
+function subirTextoNasCelulas(docClone: Document, px: number) {
+  const vista = docClone.defaultView;
+  if (!vista) return;
+  docClone.querySelectorAll<HTMLElement>(".cs-doc td, .cs-doc th").forEach((td) => {
+    if (td.hasAttribute("data-sem-ajuste") || td.querySelector("table")) return;
+    const cs = vista.getComputedStyle(td);
+    const pt = parseFloat(cs.paddingTop) || 0;
+    const pb = parseFloat(cs.paddingBottom) || 0;
+    const linhaFixa = !!td.parentElement?.style.height;
+    const deslocar = linhaFixa ? px : Math.min(px, pt);
+    if (deslocar <= 0) return;
+    td.style.paddingTop = `${pt - (linhaFixa ? 0 : deslocar)}px`;
+    td.style.paddingBottom = `${pb + deslocar * (linhaFixa ? 2 : 1)}px`;
+  });
+}
+
+export async function gerarPdf(raiz: HTMLElement, opcoes2: { subirTexto?: number } = {}): Promise<PdfGerado> {
   const [html2canvas, jspdfMod] = await Promise.all([carregarScript(H2C, "html2canvas"), carregarScript(JSPDF, "jspdf")]);
   const { jsPDF } = jspdfMod;
 
@@ -67,7 +85,10 @@ export async function gerarPdf(raiz: HTMLElement): Promise<PdfGerado> {
 
   // Resolução: 2x, reduzida se o corpo for muito alto (limite de memória dos telemóveis).
   const escala = Math.min(2, Math.sqrt(12_000_000 / (LARGURA * Math.max(hCorpo, 1))));
-  const opcoes = { scale: escala, useCORS: true, backgroundColor: "#ffffff", logging: false };
+  const opcoes = {
+    scale: escala, useCORS: true, backgroundColor: "#ffffff", logging: false,
+    onclone: opcoes2.subirTexto ? (d: Document) => subirTextoNasCelulas(d, opcoes2.subirTexto!) : undefined,
+  };
   const [cCab, cRod, cCorpo] = await Promise.all([html2canvas(cab, opcoes), html2canvas(rod, opcoes), html2canvas(corpo, opcoes)]);
 
   const pdf = new jsPDF({ unit: "mm", format: "a4", compress: true });

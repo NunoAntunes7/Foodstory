@@ -100,7 +100,7 @@ function GrupoLinhas({ g, c }: { g: GrupoMaterial; c: string }) {
       </tr>
       {g.linhas.map((l, i) => (
         <tr key={i} className="break-inside-avoid" style={{ height: "15mm" }}>
-          <td className={`${c} text-center uppercase`}>{l.nome}</td>
+          <td className={`${c} text-center uppercase`} data-sem-ajuste="1">{l.nome}</td>
           <td className={`${c} text-center`}>
             {l.foto && (
               // eslint-disable-next-line @next/next/no-img-element

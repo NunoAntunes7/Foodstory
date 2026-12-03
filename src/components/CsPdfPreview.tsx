@@ -32,7 +32,7 @@ export default function CsPdfPreview({
           Promise.all(imgs.map((i) => (i.complete ? Promise.resolve() : new Promise((r) => { i.onload = r; i.onerror = r; })))),
           new Promise((r) => setTimeout(r, 10000)),
         ]);
-        const r = await gerarPdf(el);
+        const r = await gerarPdf(el, documento ? { subirTexto: 3 } : {});
         if (!cancelado) {
           setPdf(r);
           const f = new File([r.blob], nome, { type: "application/pdf" });
