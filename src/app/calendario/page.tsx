@@ -1,5 +1,6 @@
 "use client";
 
+import { gruposDe } from "@/lib/grupos";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
@@ -64,7 +65,7 @@ export default function CalendarioPage() {
   const [mostrarTarefas, setMostrarTarefas] = useState(true);
   const [pessoa, setPessoa] = useState("Todos");
   const [grupo, setGrupo] = useState("Todos");
-  const [utilizadores, setUtilizadores] = useState<{ nome: string; grupo: string | null }[]>([]);
+  const [utilizadores, setUtilizadores] = useState<{ nome: string; grupos: string[] }[]>([]);
 
   const [alertas, setAlertas] = useState<Alerta[]>([]);
 
@@ -104,8 +105,8 @@ export default function CalendarioPage() {
   useEffect(() => {
     async function carregarUtilizadores() {
       if (!supabase) return;
-      const { data } = await supabase.from("utilizadores").select("nome, grupo").order("nome");
-      setUtilizadores((data as any) ?? []);
+      const { data } = await supabase.from("utilizadores").select("nome, grupos, grupo").order("nome");
+      setUtilizadores(((data as any[]) ?? []).map((u) => ({ nome: u.nome, grupos: gruposDe(u) })));
     }
     carregarUtilizadores();
   }, []);
@@ -215,8 +216,8 @@ export default function CalendarioPage() {
     carregar();
   }, [router, dias]);
 
-  const noGrupo = (g: string) => (u: { grupo: string | null }) =>
-    g === "Todos" ? true : g === "Sem grupo" ? !u.grupo : u.grupo === g;
+  const noGrupo = (g: string) => (u: { grupos: string[] }) =>
+    g === "Todos" ? true : g === "Sem grupo" ? u.grupos.length === 0 : u.grupos.includes(g);
 
   // Pessoas do grupo escolhido (ou todas).
   const pessoasDisponiveis = useMemo(
