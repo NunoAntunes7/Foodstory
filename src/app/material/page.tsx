@@ -46,6 +46,7 @@ export default function MaterialSemanaPage() {
   const [catSel, setCatSel] = useState<string>(CATEGORIAS_MATERIAL[0]);
   const [pesquisa, setPesquisa] = useState("");
   const [soComQtd, setSoComQtd] = useState(false);
+  const [soEmFalta, setSoEmFalta] = useState(false);
   const [urls, setUrls] = useState<Record<string, string>>({});
 
   const podeEditar = grupos.includes("Operações") || grupos.includes("Direção");
@@ -144,7 +145,6 @@ export default function MaterialSemanaPage() {
         });
       }
       setSaidas(fora);
-      setRascunho({});
       setErro("");
     } catch (x: any) {
       setErro(x.message + " (os ficheiros lista_material.sql e utilizadores_grupos.sql já foram corridos?)");
@@ -196,43 +196,59 @@ export default function MaterialSemanaPage() {
     if (!(k in rascunho)) return;
     const novo = Number(String(rascunho[k]).replace(",", ".")) || 0;
     const atual = celulas[k];
-    setRascunho((r) => {
-      const { [k]: _, ...resto } = r;
-      return resto;
-    });
-    if ((atual?.qtd ?? 0) === novo) return;
+    const fecharRascunho = () => setRascunho((r) => { const { [k]: _, ...resto } = r; return resto; });
+    if ((atual?.qtd ?? 0) === novo) {
+      fecharRascunho();
+      return;
+    }
     let erroGrava = "";
     if (novo <= 0) {
       if (atual) {
         const { error } = await supabase.from("lista_material_itens").delete().eq("id", atual.itemId);
         if (error) erroGrava = error.code === "23503" ? "Esta linha tem pedidos de stock a outra empresa; resolve-os na lista do evento." : error.message;
       }
+      if (!erroGrava) {
+        setCelulas((c) => { const { [k]: _, ...resto } = c; return resto; });
+        fecharRascunho();
+      }
     } else {
+      // o número novo fica logo nas células (sem piscar) e o rascunho sai no mesmo passo
+      setCelulas((c) => ({ ...c, [k]: { itemId: atual?.itemId ?? 0, qtd: novo, recebido: atual?.recebido ?? 0 } }));
+      fecharRascunho();
       let lid = ev.listaId;
       if (!lid) {
         const { data, error } = await supabase.from("lista_material").insert({ pipeline_id: ev.id, criado_por: meuId }).select("id").single();
         if (error) erroGrava = error.message;
-        else lid = (data as any).id;
+        else {
+          lid = (data as any).id as number;
+          setEventos((l) => l.map((x) => (x.id === ev.id ? { ...x, listaId: lid } : x)));
+        }
       }
       if (lid && !erroGrava) {
-        const { error } = await supabase.from("lista_material_itens").upsert({ lista_id: lid, artigo_id: a.id, quantidade: novo }, { onConflict: "lista_id,artigo_id" });
+        const { data, error } = await supabase
+          .from("lista_material_itens").upsert({ lista_id: lid, artigo_id: a.id, quantidade: novo }, { onConflict: "lista_id,artigo_id" })
+          .select("id").single();
         if (error) erroGrava = error.message;
+        else setCelulas((c) => ({ ...c, [k]: { itemId: (data as any).id, qtd: novo, recebido: c[k]?.recebido ?? 0 } }));
       }
     }
     setErro(erroGrava);
-    carregar();
+    if (erroGrava) { fecharRascunho(); carregar(); } // volta ao que está realmente guardado
   }
 
   const linhas = useMemo(() => {
     const q = norm(pesquisa);
     const cat = categorias.find((c) => c.nome === catSel);
+    const catsMaterial = new Set(categorias.filter((c) => CATEGORIAS_MATERIAL.includes(c.nome)).map((c) => c.id));
     return artigos
-      .filter((a) => a.ativo && a.categoria_id === cat?.id && (!q || norm(`${a.nome} ${a.codigo}`).includes(q)))
-      .filter((a) => !soComQtd || eventos.some((ev) => qtdDe(ev, a) > 0))
-      .sort((x, y) => x.nome.localeCompare(y.nome))
+      // «Só em falta» mostra as linhas em falta de todas as categorias
+      .filter((a) => a.ativo && (soEmFalta ? catsMaterial.has(a.categoria_id) : a.categoria_id === cat?.id) && (!q || norm(`${a.nome} ${a.codigo}`).includes(q)))
+      .filter((a) => !soComQtd || soEmFalta || eventos.some((ev) => qtdDe(ev, a) > 0))
+      .filter((a) => !soEmFalta || eventos.some((ev) => `${ev.id}:${a.id}` in rascunho) || (eventos.some((ev) => qtdDe(ev, a) > 0) && calc(a).livre < 0))
+      .sort((x, y) => (soEmFalta ? x.categoria_id - y.categoria_id : 0) || x.nome.localeCompare(y.nome))
       .slice(0, 300);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [artigos, categorias, catSel, pesquisa, soComQtd, eventos, celulas]);
+  }, [artigos, categorias, catSel, pesquisa, soComQtd, soEmFalta, eventos, celulas, rascunho, saidas, stockEmp, emp]);
 
   useEffect(() => {
     const caminhos = linhas.map((a) => a.thumb_path).filter((p): p is string => !!p && !urls[p]);
@@ -275,15 +291,20 @@ export default function MaterialSemanaPage() {
       {eventos.length === 0 && (
         <p className="text-sm text-[#6B6B76] mb-3">Sem eventos {incluirNaoGanhos ? "" : "adjudicados "}da {empresa} nesta semana.</p>
       )}
-      {emFalta > 0 && (
+      {(emFalta > 0 || soEmFalta) && (
         <div className="rounded-xl border border-red-200 bg-red-50 text-red-800 text-sm px-4 py-3 mb-3">
-          {emFalta} {emFalta === 1 ? "artigo ultrapassa" : "artigos ultrapassam"} o stock da {empresa} em algum dia desta semana (em todas as categorias).
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <span>{emFalta} {emFalta === 1 ? "artigo ultrapassa" : "artigos ultrapassam"} o stock da {empresa} em algum dia desta semana (em todas as categorias).</span>
+            <button onClick={() => setSoEmFalta((v) => !v)} className="h-8 rounded-lg bg-red-600 text-white text-xs font-medium px-3 hover:bg-red-700">
+              {soEmFalta ? "Voltar a ver todas as linhas" : "Ver só estas linhas"}
+            </button>
+          </div>
         </div>
       )}
 
       <div className="flex flex-wrap items-center gap-2 mb-3">
         {CATEGORIAS_MATERIAL.map((c) => (
-          <button key={c} onClick={() => setCatSel(c)} className={`h-8 rounded-lg border px-3 text-xs ${c === catSel ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"}`}>
+          <button key={c} onClick={() => { setCatSel(c); setSoEmFalta(false); }} className={`h-8 rounded-lg border px-3 text-xs ${c === catSel ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"}`}>
             {c}
           </button>
         ))}
