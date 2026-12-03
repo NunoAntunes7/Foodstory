@@ -17,6 +17,8 @@ export type Artigo = {
   cor: string | null;
   notas: string | null;
   unidade: string | null;
+  unidade_alt: string | null;
+  qtd_por_alt: number | null;
   preco_unitario: number | null;
   foto_path: string | null;
   thumb_path: string | null;
@@ -111,4 +113,32 @@ export async function urlsAssinadas(caminhos: string[]): Promise<Record<string, 
 
 export function norm(s: string) {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim().replace(/\s+/g, " ");
+}
+
+// ---- Unidade alternativa (Bebidas e Comida): ex. 1 CX = 24 un ----
+export const CATEGORIAS_COM_UNIDADE_ALT = ["Bebidas", "Comida"];
+type ComAlt = { unidade_alt?: string | null; qtd_por_alt?: number | null };
+
+export const temAlt = (a: ComAlt | null | undefined): a is { unidade_alt: string; qtd_por_alt: number } =>
+  !!a && !!a.unidade_alt && Number(a.qtd_por_alt) > 0;
+
+// Aceita "120" (unidade base) ou "5 CX" / "5cx" (unidade alternativa) e devolve a quantidade na unidade base.
+export function lerQtd(texto: string, a: ComAlt | null | undefined): number {
+  const t = String(texto ?? "").trim();
+  const m = t.match(/^([\d.,]+)\s*([^\d\s.,]*)$/);
+  if (!m) return Number(t.replace(",", ".")) || 0;
+  const n = Number(m[1].replace(",", ".")) || 0;
+  if (temAlt(a) && m[2] && norm(m[2]) === norm(a.unidade_alt)) return n * Number(a.qtd_por_alt);
+  return n;
+}
+
+// 130 -> "130 (5 CX + 10)" quando o artigo tem unidade alternativa.
+export function formatarQtd(n: number, a: ComAlt | null | undefined): string {
+  const base = Number.isInteger(n) ? String(n) : n.toFixed(2);
+  if (!temAlt(a)) return base;
+  const f = Number(a.qtd_por_alt);
+  if (n < f) return base;
+  const caixas = Math.floor(n / f + 1e-9);
+  const resto = Math.round((n - caixas * f) * 100) / 100;
+  return `${base} (${caixas} ${a.unidade_alt}${resto ? ` + ${resto}` : ""})`;
 }
