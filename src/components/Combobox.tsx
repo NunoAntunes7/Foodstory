@@ -50,7 +50,7 @@ export default function Combobox({
   return (
     <div ref={ref} className="relative">
       <input
-        className={`w-full h-10 rounded-lg border px-3 text-sm ${invalido ? "border-red-400" : "border-[#E7E6F0]"}`}
+        className={`w-full h-10 rounded-lg border px-3 text-sm ${invalido ? "border-red-400" : "border-[#E4E4E0]"}`}
         value={value}
         placeholder={placeholder ?? "Escreve para pesquisar"}
         onChange={(e) => {
@@ -61,7 +61,7 @@ export default function Combobox({
         onBlur={aoSair}
       />
       {aberto && (filtradas.length > 0 || (permitirNovo && ehNovo)) && (
-        <ul className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-[#E7E6F0] bg-white shadow-lg text-sm">
+        <ul className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-[#E4E4E0] bg-white shadow-lg text-sm">
           {permitirNovo && ehNovo && (
             <li>
               <button
@@ -70,7 +70,7 @@ export default function Combobox({
                   e.preventDefault();
                   setAberto(false);
                 }}
-                className="w-full text-left px-3 py-2 text-brand-600 hover:bg-[#FAFAFC]"
+                className="w-full text-left px-3 py-2 text-brand-600 hover:bg-[#FAFAF8]"
               >
                 + Criar novo: «{value.trim()}»
               </button>
@@ -85,7 +85,7 @@ export default function Combobox({
                   onChange(o);
                   setAberto(false);
                 }}
-                className="w-full text-left px-3 py-2 hover:bg-[#FAFAFC]"
+                className="w-full text-left px-3 py-2 hover:bg-[#FAFAF8]"
               >
                 {o}
               </button>
@@ -94,7 +94,7 @@ export default function Combobox({
         </ul>
       )}
       {ehNovo && (
-        <p className={`mt-1 text-[11px] ${permitirNovo ? "text-[#6B6B76]" : "text-red-600"}`}>
+        <p className={`mt-1 text-[11px] ${permitirNovo ? "text-[#6B6B6B]" : "text-red-600"}`}>
           {permitirNovo ? "Valor novo: será criado ao guardar." : "Escolhe um valor da lista."}
         </p>
       )}

@@ -8,17 +8,17 @@ import { abrirEmNovoSeparador } from "@/lib/tabs";
 import { ESTADOS, DEPARTAMENTOS, dataPt, lerDestino, valorDestino, type Tarefa } from "@/lib/tarefas";
 
 const COR_PRIORIDADE: Record<string, string> = {
-  Normal: "bg-[#F1F0F7] text-[#6B6B76]",
+  Normal: "bg-[#EFEFEC] text-[#6B6B6B]",
   Elevada: "bg-orange-100 text-orange-800",
   Urgente: "bg-red-100 text-red-700",
 };
 const COR_ESTADO: Record<string, string> = {
-  "Por fazer": "bg-[#F1F0F7] text-[#4A4A55]",
+  "Por fazer": "bg-[#EFEFEC] text-[#4A4A4A]",
   "Em curso": "bg-blue-100 text-blue-800",
   "A aguardar": "bg-yellow-100 text-yellow-800",
   Bloqueada: "bg-red-100 text-red-700",
   "Concluída": "bg-green-100 text-green-800",
-  Cancelada: "bg-[#F1F0F7] text-[#A3A3AE]",
+  Cancelada: "bg-[#EFEFEC] text-[#A3A3A3]",
 };
 
 export default function TarefaCard({
@@ -65,12 +65,12 @@ export default function TarefaCard({
   const fechada = t.estado === "Concluída" || t.estado === "Cancelada";
 
   return (
-    <div className="rounded-xl border border-[#E7E6F0] bg-white p-4">
+    <div className="rounded-xl border border-[#E4E4E0] bg-white p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <button onClick={() => setAberto(true)} className={`font-medium text-sm text-left hover:underline ${fechada ? "line-through opacity-60" : ""}`}>{t.titulo}</button>
-          {t.descricao && <p className="text-sm text-[#6B6B76] mt-1 whitespace-pre-wrap">{t.descricao}</p>}
-          <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs text-[#6B6B76]">
+          {t.descricao && <p className="text-sm text-[#6B6B6B] mt-1 whitespace-pre-wrap">{t.descricao}</p>}
+          <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs text-[#6B6B6B]">
             {mostrarEvento &&
               (t.evento_label ? (
                 <Link
@@ -100,13 +100,13 @@ export default function TarefaCard({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-[#F1F0F7]">
-        <select value={t.estado === "Cancelada" ? "" : t.estado} onChange={(e) => mudarEstado(e.target.value)} className="h-8 rounded-lg border border-[#E7E6F0] px-2 text-xs" title="Estado">
+      <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-[#EFEFEC]">
+        <select value={t.estado === "Cancelada" ? "" : t.estado} onChange={(e) => mudarEstado(e.target.value)} className="h-8 rounded-lg border border-[#E4E4E0] px-2 text-xs" title="Estado">
           {t.estado === "Cancelada" && <option value="">Cancelada</option>}
           {ESTADOS.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <input type="date" value={t.prazo ?? ""} onChange={(e) => mudarPrazo(e.target.value)} title="Data de conclusão" className="h-8 rounded-lg border border-[#E7E6F0] px-2 text-xs" />
-        <select value={valorDestino(t)} onChange={(e) => reatribuir(e.target.value)} className="h-8 rounded-lg border border-[#E7E6F0] px-2 text-xs" title="Atribuído a">
+        <input type="date" value={t.prazo ?? ""} onChange={(e) => mudarPrazo(e.target.value)} title="Data de conclusão" className="h-8 rounded-lg border border-[#E4E4E0] px-2 text-xs" />
+        <select value={valorDestino(t)} onChange={(e) => reatribuir(e.target.value)} className="h-8 rounded-lg border border-[#E4E4E0] px-2 text-xs" title="Atribuído a">
           <optgroup label="Departamento">
             {DEPARTAMENTOS.map((d) => <option key={d} value={`d:${d}`}>Para Departamento {d}</option>)}
           </optgroup>
@@ -141,7 +141,7 @@ export default function TarefaCard({
             Abrir Lista de Material
           </Link>
         )}
-        <button onClick={() => setAberto(true)} className="h-8 rounded-lg border border-[#E7E6F0] px-3 text-xs hover:border-brand-400 ml-auto">
+        <button onClick={() => setAberto(true)} className="h-8 rounded-lg border border-[#E4E4E0] px-3 text-xs hover:border-brand-400 ml-auto">
           Detalhe
         </button>
       </div>

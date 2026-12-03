@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
-import { lerTudo, norm, urlsAssinadas, type Armazem, type Artigo, type Categoria, type Empresa, type Subgrupo } from "@/lib/inventario";
+import { formatarQtd, lerTudo, norm, urlsAssinadas, type Armazem, type Artigo, type Categoria, type Empresa, type Subgrupo } from "@/lib/inventario";
 import ArtigoForm from "@/components/ArtigoForm";
 
-const sel = "h-9 rounded-lg border border-[#E7E6F0] bg-white px-2 text-sm";
+const sel = "h-9 rounded-lg border border-[#E4E4E0] bg-white px-2 text-sm";
 
 export default function InventarioPage() {
   const router = useRouter();
@@ -116,7 +116,7 @@ export default function InventarioPage() {
   const categoria = categorias.find((c) => c.id === catId);
   const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(2));
 
-  if (!carregado) return <main className="max-w-6xl mx-auto px-4 py-8"><p className="text-sm text-[#6B6B76]">A carregar…</p></main>;
+  if (!carregado) return <main className="max-w-6xl mx-auto px-4 py-8"><p className="text-sm text-[#6B6B6B]">A carregar…</p></main>;
 
   return (
     <main className="max-w-6xl mx-auto px-4 py-6">
@@ -137,7 +137,7 @@ export default function InventarioPage() {
             <button
               key={c.id}
               onClick={() => { setCatId(c.id); setFSub("Todos"); }}
-              className={`h-9 rounded-lg border px-3 text-sm ${c.id === catId ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"}`}
+              className={`h-9 rounded-lg border px-3 text-sm ${c.id === catId ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E4E4E0] bg-white text-[#6B6B6B]"}`}
             >
               {c.nome} <span className="text-xs opacity-70">({n})</span>
             </button>
@@ -156,15 +156,15 @@ export default function InventarioPage() {
           <option value="Todos">Armazém: todos (total)</option>
           {armazens.map((a) => <option key={a.id} value={a.id}>{nomeArm(a)}</option>)}
         </select>
-        <label className="text-xs text-[#6B6B76] flex items-center gap-1"><input type="checkbox" checked={soComStock} onChange={(e) => setSoComStock(e.target.checked)} />Só com stock</label>
-        <label className="text-xs text-[#6B6B76] flex items-center gap-1"><input type="checkbox" checked={semFoto} onChange={(e) => setSemFoto(e.target.checked)} />Só sem foto</label>
-        <label className="text-xs text-[#6B6B76] flex items-center gap-1"><input type="checkbox" checked={soAbaixo} onChange={(e) => setSoAbaixo(e.target.checked)} />Abaixo do mínimo</label>
-        <span className="text-xs text-[#6B6B76] ml-auto">{lista.length} artigos{lista.length > 150 ? " (a mostrar 150; afina a pesquisa)" : ""}</span>
+        <label className="text-xs text-[#6B6B6B] flex items-center gap-1"><input type="checkbox" checked={soComStock} onChange={(e) => setSoComStock(e.target.checked)} />Só com stock</label>
+        <label className="text-xs text-[#6B6B6B] flex items-center gap-1"><input type="checkbox" checked={semFoto} onChange={(e) => setSemFoto(e.target.checked)} />Só sem foto</label>
+        <label className="text-xs text-[#6B6B6B] flex items-center gap-1"><input type="checkbox" checked={soAbaixo} onChange={(e) => setSoAbaixo(e.target.checked)} />Abaixo do mínimo</label>
+        <span className="text-xs text-[#6B6B6B] ml-auto">{lista.length} artigos{lista.length > 150 ? " (a mostrar 150; afina a pesquisa)" : ""}</span>
       </div>
 
-      <div className="rounded-xl border border-[#E7E6F0] bg-white overflow-auto">
+      <div className="rounded-xl border border-[#E4E4E0] bg-white overflow-auto">
         <table className="w-full text-sm">
-          <thead className="bg-[#FAFAFD] text-xs text-[#6B6B76] text-left">
+          <thead className="bg-[#FAFAF8] text-xs text-[#6B6B6B] text-left">
             <tr>
               <th className="p-2 w-16">Foto</th><th className="p-2">Código</th><th className="p-2">Artigo</th>
               <th className="p-2">Subgrupo</th><th className="p-2">Detalhes</th><th className="p-2 text-right">Stock</th><th className="p-2 text-right">Mínimo</th>
@@ -172,9 +172,9 @@ export default function InventarioPage() {
           </thead>
           <tbody>
             {visiveis.map((a) => (
-              <tr key={a.id} onClick={() => setEditar(a)} className={`border-t border-[#F1F0F7] cursor-pointer hover:bg-[#FAFAFD] ${a.ativo ? "" : "opacity-50"}`}>
+              <tr key={a.id} onClick={() => setEditar(a)} className={`border-t border-[#EFEFEC] cursor-pointer hover:bg-[#FAFAF8] ${a.ativo ? "" : "opacity-50"}`}>
                 <td className="p-1">
-                  <div className="w-12 h-12 rounded bg-[#F1F0F7] flex items-center justify-center overflow-hidden">
+                  <div className="w-12 h-12 rounded bg-[#EFEFEC] flex items-center justify-center overflow-hidden">
                     {a.thumb_path && urls[a.thumb_path] && !quebradas.has(a.thumb_path) ? (
                       <img
                         src={urls[a.thumb_path]} alt="" loading="lazy" className="w-full h-full object-cover"
@@ -193,18 +193,18 @@ export default function InventarioPage() {
                           });
                         }}
                       />
-                    ) : a.thumb_path ? <span className="text-[10px] text-red-500" title="Não foi possível carregar a imagem">!</span> : <span className="text-[10px] text-[#A3A3AE]">—</span>}
+                    ) : a.thumb_path ? <span className="text-[10px] text-red-500" title="Não foi possível carregar a imagem">!</span> : <span className="text-[10px] text-[#A3A3A3]">—</span>}
                   </div>
                 </td>
-                <td className="p-2 text-xs text-[#6B6B76]">{a.codigo}</td>
+                <td className="p-2 text-xs text-[#6B6B6B]">{a.codigo}</td>
                 <td className="p-2 font-medium">{a.nome}</td>
-                <td className="p-2 text-xs text-[#6B6B76]">{subgrupos.find((s) => s.id === a.subgrupo_id)?.nome ?? ""}</td>
-                <td className="p-2 text-xs text-[#6B6B76]">{[a.unidade, a.colecao, a.material, a.cor].filter(Boolean).join(" · ")}</td>
-                <td className={`p-2 text-right font-medium ${minimo(a.id) > 0 && total(a.id) < minimo(a.id) ? "text-red-600" : ""}`}>{fmt(total(a.id))}</td>
-                <td className="p-2 text-right text-[#6B6B76]">{minimo(a.id) > 0 ? fmt(minimo(a.id)) : "—"}</td>
+                <td className="p-2 text-xs text-[#6B6B6B]">{subgrupos.find((s) => s.id === a.subgrupo_id)?.nome ?? ""}</td>
+                <td className="p-2 text-xs text-[#6B6B6B]">{[a.unidade, a.colecao, a.material, a.cor].filter(Boolean).join(" · ")}</td>
+                <td className={`p-2 text-right font-medium ${minimo(a.id) > 0 && total(a.id) < minimo(a.id) ? "text-red-600" : ""}`}>{formatarQtd(total(a.id), a)}</td>
+                <td className="p-2 text-right text-[#6B6B6B]">{minimo(a.id) > 0 ? formatarQtd(minimo(a.id), a) : "—"}</td>
               </tr>
             ))}
-            {lista.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-[#6B6B76]">Sem artigos.</td></tr>}
+            {lista.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-[#6B6B6B]">Sem artigos.</td></tr>}
           </tbody>
         </table>
       </div>

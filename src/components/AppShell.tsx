@@ -253,10 +253,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <div className="h-11 shrink-0 flex items-end gap-1 px-2 bg-[#EFEFF6] border-b border-[#E7E6F0] overflow-x-auto">
+        <div className="h-11 shrink-0 flex items-end gap-1 px-2 bg-[#ECECE8] border-b border-[#E4E4E0] overflow-x-auto">
           <button
             onClick={() => setMenuAberto(true)}
-            className="md:hidden h-9 px-2 mb-0 text-[#4A4A55]"
+            className="md:hidden h-9 px-2 mb-0 text-[#4A4A4A]"
             aria-label="Abrir menu"
           >
             ☰
@@ -266,8 +266,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
               key={s.id}
               className={`group flex items-center gap-1 h-9 pl-3 pr-1 rounded-t-lg text-sm shrink-0 max-w-[200px] cursor-pointer border border-b-0 ${
                 s.id === ativo
-                  ? "bg-[#F7F7FB] border-[#E7E6F0] text-[#17171F] font-medium"
-                  : "bg-transparent border-transparent text-[#6B6B76] hover:bg-white/60"
+                  ? "bg-[#F6F6F4] border-[#E4E4E0] text-[#1A1A1A] font-medium"
+                  : "bg-transparent border-transparent text-[#6B6B6B] hover:bg-white/60"
               }`}
               onClick={() => setAtivo(s.id)}
               onAuxClick={(e) => {
@@ -280,7 +280,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   e.stopPropagation();
                   abrir(s.path, true);
                 }}
-                className="h-6 w-6 rounded text-[#6B6B76] hover:bg-[#E7E6F0] leading-none text-xs"
+                className="h-6 w-6 rounded text-[#6B6B6B] hover:bg-[#E4E4E0] leading-none text-xs"
                 title="Duplicar separador"
                 aria-label={`Duplicar ${s.titulo}`}
               >
@@ -291,7 +291,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
                   e.stopPropagation();
                   fechar(s.id);
                 }}
-                className="h-6 w-6 rounded text-[#6B6B76] hover:bg-[#E7E6F0] leading-none"
+                className="h-6 w-6 rounded text-[#6B6B6B] hover:bg-[#E4E4E0] leading-none"
                 aria-label={`Fechar ${s.titulo}`}
               >
                 ×
@@ -300,7 +300,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           ))}
         </div>
 
-        <div className="flex-1 relative bg-[#F7F7FB]">
+        <div className="flex-1 relative bg-[#F6F6F4]">
           {separadores.map((s) => (
             <iframe
               key={s.id}

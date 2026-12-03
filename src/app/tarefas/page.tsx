@@ -11,7 +11,7 @@ import TarefaCard from "@/components/TarefaCard";
 
 type Aba = "recebidas" | "enviadas" | "todas";
 
-const sel = "h-9 rounded-lg border border-[#E7E6F0] bg-white px-2 text-sm";
+const sel = "h-9 rounded-lg border border-[#E4E4E0] bg-white px-2 text-sm";
 
 export default function TarefasPage() {
   const router = useRouter();
@@ -136,7 +136,7 @@ export default function TarefasPage() {
   if (!carregado) {
     return (
       <main className="max-w-4xl mx-auto px-4 py-8">
-        <p className="text-sm text-[#6B6B76]">A carregar…</p>
+        <p className="text-sm text-[#6B6B6B]">A carregar…</p>
       </main>
     );
   }
@@ -145,7 +145,7 @@ export default function TarefasPage() {
     <main className="max-w-4xl mx-auto px-4 py-8">
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <div>
-          <Link href="/" className="text-xs text-[#6B6B76] hover:underline">← Início</Link>
+          <Link href="/" className="text-xs text-[#6B6B6B] hover:underline">← Início</Link>
           <h1 className="text-xl font-medium mt-1">Tarefas</h1>
         </div>
         <button
@@ -159,7 +159,7 @@ export default function TarefasPage() {
       {erro && <p className="text-sm text-red-600 mb-4">{erro}</p>}
 
       {aCriar && meuId && (
-        <div className="rounded-xl border border-[#E7E6F0] bg-white p-5 mb-6">
+        <div className="rounded-xl border border-[#E4E4E0] bg-white p-5 mb-6">
           <TarefaForm
             utilizadores={utilizadores}
             meuId={meuId}
@@ -178,7 +178,7 @@ export default function TarefasPage() {
             key={a.chave}
             onClick={() => setAba(a.chave)}
             className={`h-9 rounded-lg border px-3 text-xs font-medium ${
-              aba === a.chave ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"
+              aba === a.chave ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E4E4E0] bg-white text-[#6B6B6B]"
             }`}
           >
             {a.texto} ({a.n})
@@ -209,7 +209,7 @@ export default function TarefasPage() {
       </div>
 
       <div className="space-y-3">
-        {lista.length === 0 && <p className="text-sm text-[#6B6B76] text-center py-8">Sem tarefas para mostrar.</p>}
+        {lista.length === 0 && <p className="text-sm text-[#6B6B6B] text-center py-8">Sem tarefas para mostrar.</p>}
         {lista.map((t) => (
           <TarefaCard key={t.id} t={t} utilizadores={utilizadores} meuId={meuId} mostrarEvento onAlterada={alterada} />
         ))}

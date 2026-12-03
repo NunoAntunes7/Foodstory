@@ -137,7 +137,7 @@ export default function BackOfficePage() {
   return (
     <main className="max-w-4xl mx-auto px-4 py-6">
       <h1 className="text-2xl font-medium">Back Office</h1>
-      <p className="text-sm text-[#6B6B76] mb-4">
+      <p className="text-sm text-[#6B6B6B] mb-4">
         Opções dos campos de seleção do Pipeline. As desativadas deixam de aparecer ao criar eventos, mas os eventos
         existentes não mudam.
       </p>
@@ -148,7 +148,7 @@ export default function BackOfficePage() {
             key={l.chave}
             onClick={() => setSel(l.chave)}
             className={`h-9 rounded-lg border px-3 text-sm ${
-              sel !== "__inventario" && sel !== "__utilizadores" && l.chave === lista.chave ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"
+              sel !== "__inventario" && sel !== "__utilizadores" && l.chave === lista.chave ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E4E4E0] bg-white text-[#6B6B6B]"
             }`}
           >
             {l.titulo}
@@ -157,7 +157,7 @@ export default function BackOfficePage() {
         <button
           onClick={() => setSel("__inventario")}
           className={`h-9 rounded-lg border px-3 text-sm ${
-            sel === "__inventario" ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"
+            sel === "__inventario" ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E4E4E0] bg-white text-[#6B6B6B]"
           }`}
         >
           Inventário
@@ -165,7 +165,7 @@ export default function BackOfficePage() {
         <button
           onClick={() => setSel("__utilizadores")}
           className={`h-9 rounded-lg border px-3 text-sm ${
-            sel === "__utilizadores" ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"
+            sel === "__utilizadores" ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E4E4E0] bg-white text-[#6B6B6B]"
           }`}
         >
           Utilizadores
@@ -177,13 +177,13 @@ export default function BackOfficePage() {
       ) : sel === "__inventario" ? (
         <BackOfficeInventario />
       ) : (
-      <div className="rounded-xl border border-[#E7E6F0] bg-white p-4">
+      <div className="rounded-xl border border-[#E4E4E0] bg-white p-4">
         <form onSubmit={adicionar} className="flex gap-2 mb-3">
           <input
             value={novo}
             onChange={(e) => setNovo(e.target.value)}
             placeholder={`Nova opção de ${lista.titulo}`}
-            className="flex-1 h-10 rounded-lg border border-[#E7E6F0] px-3 text-sm"
+            className="flex-1 h-10 rounded-lg border border-[#E4E4E0] px-3 text-sm"
           />
           <button type="submit" className="h-10 rounded-lg bg-brand-500 text-white text-sm font-medium px-4 hover:bg-brand-600">
             Criar
@@ -195,26 +195,26 @@ export default function BackOfficePage() {
             value={pesquisa}
             onChange={(e) => setPesquisa(e.target.value)}
             placeholder="Pesquisar"
-            className="h-9 rounded-lg border border-[#E7E6F0] px-3 text-sm"
+            className="h-9 rounded-lg border border-[#E4E4E0] px-3 text-sm"
           />
-          <label className="text-xs text-[#6B6B76] flex items-center gap-1">
+          <label className="text-xs text-[#6B6B6B] flex items-center gap-1">
             <input type="checkbox" checked={mostrarInativas} onChange={(e) => setMostrarInativas(e.target.checked)} />
             Mostrar desativadas
           </label>
-          <span className="text-xs text-[#6B6B76] ml-auto">{visiveis.length} de {opcoes.length}</span>
+          <span className="text-xs text-[#6B6B6B] ml-auto">{visiveis.length} de {opcoes.length}</span>
         </div>
 
         {erro && <p className="text-sm text-red-600 mb-2">{erro}</p>}
         {aviso && !erro && <p className="text-sm text-green-700 mb-2">{aviso}</p>}
 
         {!carregado ? (
-          <p className="text-sm text-[#6B6B76]">A carregar…</p>
+          <p className="text-sm text-[#6B6B6B]">A carregar…</p>
         ) : (
-          <ul className="divide-y divide-[#F1F0F7] max-h-[60vh] overflow-auto">
+          <ul className="divide-y divide-[#EFEFEC] max-h-[60vh] overflow-auto">
             {visiveis.map((o) => (
               <li key={o.id} className="flex items-center gap-3 py-2 text-sm">
-                <span className={`flex-1 ${o.ativo ? "" : "text-[#A3A3AE] line-through"}`}>{o.nome}</span>
-                <button onClick={() => alternarAtivo(o)} className="text-xs text-[#6B6B76] hover:underline">
+                <span className={`flex-1 ${o.ativo ? "" : "text-[#A3A3A3] line-through"}`}>{o.nome}</span>
+                <button onClick={() => alternarAtivo(o)} className="text-xs text-[#6B6B6B] hover:underline">
                   {o.ativo ? "Desativar" : "Ativar"}
                 </button>
                 <button onClick={() => eliminar(o)} className="text-xs text-red-600 hover:underline">
@@ -222,13 +222,13 @@ export default function BackOfficePage() {
                 </button>
               </li>
             ))}
-            {visiveis.length === 0 && <li className="py-4 text-sm text-[#6B6B76]">Sem opções.</li>}
+            {visiveis.length === 0 && <li className="py-4 text-sm text-[#6B6B6B]">Sem opções.</li>}
           </ul>
         )}
       </div>
       )}
 
-      <p className="text-xs text-[#6B6B76] mt-3">
+      <p className="text-xs text-[#6B6B6B] mt-3">
         Empresa (Foodstory, Vandelli, Regium) e Estado são fixos. Os clientes e comerciais são geridos à parte.
       </p>
     </main>

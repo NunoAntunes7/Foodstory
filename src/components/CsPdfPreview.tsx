@@ -44,8 +44,8 @@ export default function CsPdfPreview({ doc, anexos, onFechar }: { doc: Doc; anex
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[80] bg-[#2b2b33] flex flex-col">
-      <div className="flex items-center gap-2 p-3 bg-white border-b border-[#E7E6F0] flex-wrap">
+    <div className="fixed inset-0 z-[80] bg-[#2b2b2b] flex flex-col">
+      <div className="flex items-center gap-2 p-3 bg-white border-b border-[#E4E4E0] flex-wrap">
         <p className="text-sm font-medium flex-1 min-w-[8rem]">CS {doc.numero} · V{doc.versao}</p>
         {pdf && podePartilhar && (
           <button onClick={() => partilhar(pdf.blob, nome, `CS ${doc.numero} V${doc.versao}`)} className="h-9 rounded-lg bg-brand-500 text-white text-sm font-medium px-4">
@@ -53,11 +53,11 @@ export default function CsPdfPreview({ doc, anexos, onFechar }: { doc: Doc; anex
           </button>
         )}
         {pdf && (
-          <button onClick={() => descarregar(pdf.blob, nome)} className={`h-9 rounded-lg px-4 text-sm font-medium ${podePartilhar ? "border border-[#E7E6F0] bg-white" : "bg-brand-500 text-white"}`}>
+          <button onClick={() => descarregar(pdf.blob, nome)} className={`h-9 rounded-lg px-4 text-sm font-medium ${podePartilhar ? "border border-[#E4E4E0] bg-white" : "bg-brand-500 text-white"}`}>
             Descarregar PDF
           </button>
         )}
-        <button onClick={onFechar} className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-4 text-sm">Fechar</button>
+        <button onClick={onFechar} className="h-9 rounded-lg border border-[#E4E4E0] bg-white px-4 text-sm">Fechar</button>
       </div>
 
       <div className="flex-1 overflow-auto p-3 space-y-3">

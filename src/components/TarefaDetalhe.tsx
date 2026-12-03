@@ -8,8 +8,8 @@ import { DEPARTAMENTOS, ESTADOS, PRIORIDADES, dataPt, lerDestino, valorDestino, 
 type Nota = { id: number; texto: string; criado_em: string; autor: string };
 type Log = { id: number; data_hora: string; tipo: string; campo: string | null; anterior: string | null; novo: string | null; utilizador: string };
 
-const campo = "w-full h-9 rounded-lg border border-[#E7E6F0] bg-white px-2 text-sm";
-const rotulo = "block text-xs mb-1 text-[#6B6B76]";
+const campo = "w-full h-9 rounded-lg border border-[#E4E4E0] bg-white px-2 text-sm";
+const rotulo = "block text-xs mb-1 text-[#6B6B6B]";
 
 function quando(v: string) {
   const d = new Date(v);
@@ -90,10 +90,10 @@ export default function TarefaDetalhe({
       <div className="w-full max-w-2xl rounded-xl bg-white p-5 my-6" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 mb-1">
           <h2 className="text-base font-medium">{t.titulo}</h2>
-          <HistoricoRegisto tabela="tarefas" registoId={t.id} className="ml-auto h-8 rounded-lg border border-[#E7E6F0] px-3 text-xs hover:border-brand-400" />
-          <button onClick={onFechar} className="h-8 w-8 rounded hover:bg-[#F1F0F7]" aria-label="Fechar">×</button>
+          <HistoricoRegisto tabela="tarefas" registoId={t.id} className="ml-auto h-8 rounded-lg border border-[#E4E4E0] px-3 text-xs hover:border-brand-400" />
+          <button onClick={onFechar} className="h-8 w-8 rounded hover:bg-[#EFEFEC]" aria-label="Fechar">×</button>
         </div>
-        <p className="text-xs text-[#6B6B76] mb-4">
+        <p className="text-xs text-[#6B6B6B] mb-4">
           {t.evento_label ?? "Geral"} · criada por {t.criado_por_nome} em {dataPt(t.criado_em)} · o título não pode ser alterado
         </p>
 
@@ -161,18 +161,18 @@ export default function TarefaDetalhe({
         <h3 className="text-sm font-medium mb-2">Notas</h3>
         <div className="space-y-2 mb-3">
           {t.descricao && (
-            <div className="rounded-lg bg-[#F7F7FB] p-3 text-sm">
+            <div className="rounded-lg bg-[#F6F6F4] p-3 text-sm">
               <p className="whitespace-pre-wrap">{t.descricao}</p>
-              <p className="text-[11px] text-[#6B6B76] mt-1">{t.criado_por_nome} · {dataPt(t.criado_em)} · nota inicial</p>
+              <p className="text-[11px] text-[#6B6B6B] mt-1">{t.criado_por_nome} · {dataPt(t.criado_em)} · nota inicial</p>
             </div>
           )}
           {notas.map((n) => (
-            <div key={n.id} className="rounded-lg bg-[#F7F7FB] p-3 text-sm">
+            <div key={n.id} className="rounded-lg bg-[#F6F6F4] p-3 text-sm">
               <p className="whitespace-pre-wrap">{n.texto}</p>
-              <p className="text-[11px] text-[#6B6B76] mt-1">{n.autor} · {quando(n.criado_em)}</p>
+              <p className="text-[11px] text-[#6B6B6B] mt-1">{n.autor} · {quando(n.criado_em)}</p>
             </div>
           ))}
-          {!t.descricao && notas.length === 0 && <p className="text-xs text-[#6B6B76]">Ainda sem notas.</p>}
+          {!t.descricao && notas.length === 0 && <p className="text-xs text-[#6B6B6B]">Ainda sem notas.</p>}
         </div>
         <form onSubmit={adicionarNota} className="mb-5">
           <textarea
@@ -180,7 +180,7 @@ export default function TarefaDetalhe({
             value={nova}
             onChange={(e) => setNova(e.target.value)}
             placeholder="Escrever nota (fica registada e não pode ser apagada)"
-            className="w-full rounded-lg border border-[#E7E6F0] px-3 py-2 text-sm"
+            className="w-full rounded-lg border border-[#E4E4E0] px-3 py-2 text-sm"
           />
           <button type="submit" disabled={!nova.trim()} className="mt-2 h-8 rounded-lg bg-brand-500 text-white text-xs font-medium px-3 hover:bg-brand-600 disabled:opacity-50">
             Adicionar nota
@@ -188,10 +188,10 @@ export default function TarefaDetalhe({
         </form>
 
         <h3 className="text-sm font-medium mb-2">Histórico</h3>
-        <ul className="space-y-1 max-h-56 overflow-auto text-xs text-[#4A4A55]">
+        <ul className="space-y-1 max-h-56 overflow-auto text-xs text-[#4A4A4A]">
           {log.filter((l) => l.tipo !== "Nota").map((l) => (
             <li key={l.id}>
-              <span className="text-[#6B6B76]">{quando(l.data_hora)}</span> · <span className="font-medium">{l.utilizador}</span>{" "}
+              <span className="text-[#6B6B6B]">{quando(l.data_hora)}</span> · <span className="font-medium">{l.utilizador}</span>{" "}
               {l.tipo === "Criação"
                 ? "criou a tarefa"
                 : l.tipo === "Eliminação"
@@ -201,7 +201,7 @@ export default function TarefaDetalhe({
           ))}
           {log.filter((l) => l.tipo === "Nota").map((l) => (
             <li key={`n${l.id}`}>
-              <span className="text-[#6B6B76]">{quando(l.data_hora)}</span> · <span className="font-medium">{l.utilizador}</span> adicionou uma nota
+              <span className="text-[#6B6B6B]">{quando(l.data_hora)}</span> · <span className="font-medium">{l.utilizador}</span> adicionou uma nota
             </li>
           ))}
         </ul>

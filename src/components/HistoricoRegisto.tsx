@@ -55,7 +55,7 @@ export default function HistoricoRegisto({
 
   return (
     <>
-      <button type="button" onClick={abrir} className={className || "h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm hover:border-brand-400"}>
+      <button type="button" onClick={abrir} className={className || "h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm hover:border-brand-400"}>
         Histórico
       </button>
       {aberto && (
@@ -63,19 +63,19 @@ export default function HistoricoRegisto({
           <div className="w-full max-w-xl rounded-xl bg-white p-5 my-6" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-base font-medium">Histórico de alterações</h2>
-              <button onClick={() => setAberto(false)} className="h-8 w-8 rounded hover:bg-[#F1F0F7]" aria-label="Fechar">×</button>
+              <button onClick={() => setAberto(false)} className="h-8 w-8 rounded hover:bg-[#EFEFEC]" aria-label="Fechar">×</button>
             </div>
             {erro && <p className="text-sm text-red-600">{erro}</p>}
-            {!linhas && !erro && <p className="text-sm text-[#6B6B76]">A carregar…</p>}
-            {linhas && linhas.length === 0 && <p className="text-sm text-[#6B6B76]">Sem alterações registadas para este registo.</p>}
+            {!linhas && !erro && <p className="text-sm text-[#6B6B6B]">A carregar…</p>}
+            {linhas && linhas.length === 0 && <p className="text-sm text-[#6B6B6B]">Sem alterações registadas para este registo.</p>}
             <ul className="space-y-3">
               {(linhas ?? []).map((l) => {
                 const campos = Object.entries(l.alteracoes ?? {});
                 const extra = l.tabela !== tabela ? rotuloDe(l.tabela) : null;
                 return (
                   <li key={l.id} className="border-l-2 border-brand-400 pl-3">
-                    <p className="text-xs text-[#6B6B76]">
-                      {new Date(l.criado_em).toLocaleString("pt-PT")} · <span className="font-medium text-[#1F1F2B]">{l.utilizador_nome ?? "—"}</span>
+                    <p className="text-xs text-[#6B6B6B]">
+                      {new Date(l.criado_em).toLocaleString("pt-PT")} · <span className="font-medium text-[#1F1F1F]">{l.utilizador_nome ?? "—"}</span>
                       {" · "}{l.operacao === "INSERT" ? "criou" : l.operacao === "DELETE" ? "eliminou" : "alterou"}
                       {extra ? ` (${extra})` : ""}
                     </p>
@@ -83,11 +83,11 @@ export default function HistoricoRegisto({
                       campos.map(([c, d]) => (
                         <p key={c} className="text-sm break-words">
                           <span className="font-medium">{c.replace(/_/g, " ")}:</span>{" "}
-                          <span className="text-[#6B6B76]">{v(d?.de)}</span> → {v(d?.para)}
+                          <span className="text-[#6B6B6B]">{v(d?.de)}</span> → {v(d?.para)}
                         </p>
                       ))
                     ) : (
-                      <p className="text-xs text-[#6B6B76]">{campos.length} campos {l.operacao === "INSERT" ? "preenchidos" : "removidos"}.</p>
+                      <p className="text-xs text-[#6B6B6B]">{campos.length} campos {l.operacao === "INSERT" ? "preenchidos" : "removidos"}.</p>
                     )}
                   </li>
                 );

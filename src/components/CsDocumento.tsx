@@ -38,7 +38,7 @@ export default function CsDocumento({
       </thead>
       <tfoot>
         <tr>
-          <td className="text-center text-[8px] text-[#8a8a94]" style={{ padding: `3mm ${MARGEM} 8mm` }}>
+          <td className="text-center text-[8px] text-[#8a8a8a]" style={{ padding: `3mm ${MARGEM} 8mm` }}>
             Documento Interno da FoodStory – Estritamente Privado &amp; Confidencial
           </td>
         </tr>

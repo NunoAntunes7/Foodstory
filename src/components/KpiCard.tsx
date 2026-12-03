@@ -8,7 +8,7 @@ export default function KpiCard({
   tone?: "neutral" | "ganho" | "boa" | "analise";
 }) {
   const toneClasses: Record<string, string> = {
-    neutral: "bg-white text-[#17171F]",
+    neutral: "bg-white text-[#1A1A1A]",
     ganho: "bg-status-ganhoBg text-status-ganho",
     boa: "bg-status-boaBg text-status-boa",
     analise: "bg-status-analiseBg text-status-analise"

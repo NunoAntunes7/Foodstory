@@ -83,7 +83,7 @@ export default function HomePage() {
   if (!carregado) {
     return (
       <main className="max-w-3xl mx-auto px-4 py-8">
-        <p className="text-sm text-[#6B6B76]">A carregar…</p>
+        <p className="text-sm text-[#6B6B6B]">A carregar…</p>
       </main>
     );
   }
@@ -92,10 +92,10 @@ export default function HomePage() {
     <main className="max-w-3xl mx-auto px-4 py-8">
       <div className="mb-8 flex items-center justify-between">
         <div>
-          <p className="text-sm text-[#6B6B76]">Olá,</p>
+          <p className="text-sm text-[#6B6B6B]">Olá,</p>
           <h1 className="text-2xl font-medium">{nome || "utilizador"}</h1>
         </div>
-        <button onClick={handleLogout} className="text-xs text-[#6B6B76] hover:underline">
+        <button onClick={handleLogout} className="text-xs text-[#6B6B6B] hover:underline">
           Sair
         </button>
       </div>
@@ -113,13 +113,13 @@ export default function HomePage() {
         </div>
       </Link>
 
-      <p className="text-sm text-[#6B6B76] mb-3">Menus</p>
+      <p className="text-sm text-[#6B6B6B] mb-3">Menus</p>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {menuItems.map((item) => (
           <Link
             key={item.href}
             href={item.href}
-            className="rounded-xl bg-white border border-[#E7E6F0] p-4 hover:border-brand-400 transition-colors"
+            className="rounded-xl bg-white border border-[#E4E4E0] p-4 hover:border-brand-400 transition-colors"
           >
             <p className="font-medium text-sm">{item.label}</p>
           </Link>

@@ -6,8 +6,8 @@ import { DEPARTAMENTOS, ESTADOS, PRIORIDADES } from "@/lib/tarefas";
 
 type Opcao = { id: number; label: string };
 
-const campo = "w-full h-10 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm";
-const rotulo = "block text-xs mb-1 text-[#6B6B76]";
+const campo = "w-full h-10 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm";
+const rotulo = "block text-xs mb-1 text-[#6B6B6B]";
 
 // Formulário de nova tarefa. Dentro de um evento (pipelineIdFixo) fica logo associada a ele;
 // na página de Tarefas escolhe-se "Geral" ou um evento específico.
@@ -105,7 +105,7 @@ export default function TarefaForm({
                 type="button"
                 onClick={() => setTipoEvento(t)}
                 className={`h-8 rounded-lg border px-3 text-xs ${
-                  tipoEvento === t ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"
+                  tipoEvento === t ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E4E4E0] bg-white text-[#6B6B6B]"
                 }`}
               >
                 {t === "geral" ? "Geral / sem evento" : "Evento específico"}
@@ -115,7 +115,7 @@ export default function TarefaForm({
           {tipoEvento === "evento" &&
             (evento ? (
               <div className="flex items-center gap-2 text-sm">
-                <span className="rounded-lg bg-[#F7F7FB] px-3 py-2">{evento.label}</span>
+                <span className="rounded-lg bg-[#F6F6F4] px-3 py-2">{evento.label}</span>
                 <button type="button" className="text-xs text-brand-500 hover:underline" onClick={() => setEvento(null)}>
                   Mudar
                 </button>
@@ -124,10 +124,10 @@ export default function TarefaForm({
               <div className="relative">
                 <input className={campo} placeholder="Pesquisa pelo nome do cliente" value={pesquisa} onChange={(e) => procurar(e.target.value)} />
                 {resultados.length > 0 && (
-                  <ul className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-[#E7E6F0] bg-white shadow-lg text-sm">
+                  <ul className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-[#E4E4E0] bg-white shadow-lg text-sm">
                     {resultados.map((r) => (
                       <li key={r.id}>
-                        <button type="button" className="w-full text-left px-3 py-2 hover:bg-[#FAFAFC]" onClick={() => { setEvento(r); setResultados([]); }}>
+                        <button type="button" className="w-full text-left px-3 py-2 hover:bg-[#FAFAF8]" onClick={() => { setEvento(r); setResultados([]); }}>
                           {r.label}
                         </button>
                       </li>
@@ -145,7 +145,7 @@ export default function TarefaForm({
       </div>
       <div>
         <label className={rotulo}>Notas da tarefa</label>
-        <textarea className="w-full rounded-lg border border-[#E7E6F0] px-3 py-2 text-sm" rows={3} value={notas} onChange={(e) => setNotas(e.target.value)} />
+        <textarea className="w-full rounded-lg border border-[#E4E4E0] px-3 py-2 text-sm" rows={3} value={notas} onChange={(e) => setNotas(e.target.value)} />
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -192,7 +192,7 @@ export default function TarefaForm({
           {aGuardar ? "A guardar…" : "Criar tarefa"}
         </button>
         {onCancelar && (
-          <button type="button" onClick={onCancelar} className="h-9 rounded-lg border border-[#E7E6F0] text-xs px-4">
+          <button type="button" onClick={onCancelar} className="h-9 rounded-lg border border-[#E4E4E0] text-xs px-4">
             Cancelar
           </button>
         )}

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { enviarFoto, lerTudo, norm, type Armazem, type Categoria, type Empresa, type Subgrupo } from "@/lib/inventario";
 
-const inp = "h-9 rounded-lg border border-[#E7E6F0] px-3 text-sm";
+const inp = "h-9 rounded-lg border border-[#E4E4E0] px-3 text-sm";
 const btn = "h-9 rounded-lg bg-brand-500 text-white text-sm font-medium px-4 hover:bg-brand-600";
 
 export default function BackOfficeInventario() {
@@ -87,7 +87,7 @@ export default function BackOfficeInventario() {
     setProgresso(`Concluído: ${ok} fotos importadas${saltadas ? `, ${saltadas} já tinham foto` : ""}${erros.length ? `, ${erros.length} com erro` : ""}${semArtigo.length ? `, ${semArtigo.length} sem artigo` : ""}.`);
   }
 
-  const caixa = "rounded-xl border border-[#E7E6F0] bg-white p-4 mb-4";
+  const caixa = "rounded-xl border border-[#E4E4E0] bg-white p-4 mb-4";
   const linha = "flex items-center gap-3 py-1.5 text-sm";
 
   return (
@@ -99,13 +99,13 @@ export default function BackOfficeInventario() {
         {empresas.map((e) => (
           <div key={e.id} className="mb-3">
             <div className={linha}>
-              <span className={`font-medium flex-1 ${e.ativo ? "" : "line-through text-[#A3A3AE]"}`}>{e.nome}</span>
-              <button className="text-xs text-[#6B6B76] hover:underline" onClick={() => alternar("inv_empresas", e.id, e.ativo)}>{e.ativo ? "Desativar" : "Ativar"}</button>
+              <span className={`font-medium flex-1 ${e.ativo ? "" : "line-through text-[#A3A3A3]"}`}>{e.nome}</span>
+              <button className="text-xs text-[#6B6B6B] hover:underline" onClick={() => alternar("inv_empresas", e.id, e.ativo)}>{e.ativo ? "Desativar" : "Ativar"}</button>
             </div>
             {armazens.filter((a) => a.empresa_id === e.id).map((a) => (
               <div key={a.id} className={`${linha} pl-5`}>
-                <span className={`flex-1 ${a.ativo ? "" : "line-through text-[#A3A3AE]"}`}>{a.nome}</span>
-                <button className="text-xs text-[#6B6B76] hover:underline" onClick={() => alternar("inv_armazens", a.id, a.ativo)}>{a.ativo ? "Desativar" : "Ativar"}</button>
+                <span className={`flex-1 ${a.ativo ? "" : "line-through text-[#A3A3A3]"}`}>{a.nome}</span>
+                <button className="text-xs text-[#6B6B6B] hover:underline" onClick={() => alternar("inv_armazens", a.id, a.ativo)}>{a.ativo ? "Desativar" : "Ativar"}</button>
               </div>
             ))}
             <form className="flex gap-2 pl-5 mt-1" onSubmit={(ev) => {
@@ -118,7 +118,7 @@ export default function BackOfficeInventario() {
             </form>
           </div>
         ))}
-        <form className="flex gap-2 border-t border-[#F1F0F7] pt-3" onSubmit={(ev) => { ev.preventDefault(); if (novaEmpresa.trim()) { inserir("inv_empresas", { nome: novaEmpresa.trim() }); setNovaEmpresa(""); } }}>
+        <form className="flex gap-2 border-t border-[#EFEFEC] pt-3" onSubmit={(ev) => { ev.preventDefault(); if (novaEmpresa.trim()) { inserir("inv_empresas", { nome: novaEmpresa.trim() }); setNovaEmpresa(""); } }}>
           <input className={`${inp} flex-1`} placeholder="Nova empresa" value={novaEmpresa} onChange={(e) => setNovaEmpresa(e.target.value)} />
           <button className={btn}>Criar empresa</button>
         </form>
@@ -128,8 +128,8 @@ export default function BackOfficeInventario() {
         <h2 className="text-sm font-medium mb-2">Categorias do inventário</h2>
         {categorias.map((c) => (
           <div key={c.id} className={linha}>
-            <span className={`flex-1 ${c.ativo ? "" : "line-through text-[#A3A3AE]"}`}>{c.nome}</span>
-            <button className="text-xs text-[#6B6B76] hover:underline" onClick={() => alternar("inv_categorias", c.id, c.ativo)}>{c.ativo ? "Desativar" : "Ativar"}</button>
+            <span className={`flex-1 ${c.ativo ? "" : "line-through text-[#A3A3A3]"}`}>{c.nome}</span>
+            <button className="text-xs text-[#6B6B6B] hover:underline" onClick={() => alternar("inv_categorias", c.id, c.ativo)}>{c.ativo ? "Desativar" : "Ativar"}</button>
           </div>
         ))}
         <form className="flex gap-2 mt-2" onSubmit={(ev) => {
@@ -147,11 +147,11 @@ export default function BackOfficeInventario() {
         <select className={`${inp} mb-2`} value={catSel ?? ""} onChange={(e) => setCatSel(Number(e.target.value))}>
           {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
         </select>
-        <ul className="max-h-60 overflow-auto divide-y divide-[#F1F0F7]">
+        <ul className="max-h-60 overflow-auto divide-y divide-[#EFEFEC]">
           {subgrupos.filter((s) => s.categoria_id === catSel).map((s) => (
             <li key={s.id} className={linha}>
-              <span className={`flex-1 ${s.ativo ? "" : "line-through text-[#A3A3AE]"}`}>{s.nome}</span>
-              <button className="text-xs text-[#6B6B76] hover:underline" onClick={() => alternar("inv_subgrupos", s.id, s.ativo)}>{s.ativo ? "Desativar" : "Ativar"}</button>
+              <span className={`flex-1 ${s.ativo ? "" : "line-through text-[#A3A3A3]"}`}>{s.nome}</span>
+              <button className="text-xs text-[#6B6B6B] hover:underline" onClick={() => alternar("inv_subgrupos", s.id, s.ativo)}>{s.ativo ? "Desativar" : "Ativar"}</button>
             </li>
           ))}
         </ul>
@@ -163,10 +163,10 @@ export default function BackOfficeInventario() {
 
       <section className={caixa}>
         <h2 className="text-sm font-medium mb-1">Importar fotos em massa</h2>
-        <p className="text-xs text-[#6B6B76] mb-2">
+        <p className="text-xs text-[#6B6B6B] mb-2">
           Seleciona os ficheiros da pasta «inventario_fotos» (o nome de cada um é o código do artigo, ex. BUF0006.jpg). São reduzidos e enviados um a um.
         </p>
-        <label className="text-xs text-[#6B6B76] flex items-center gap-1 mb-2">
+        <label className="text-xs text-[#6B6B6B] flex items-center gap-1 mb-2">
           <input type="checkbox" checked={soQueFaltam} onChange={(e) => setSoQueFaltam(e.target.checked)} />
           Saltar os artigos que já têm foto (para repetir só as que falharam)
         </label>

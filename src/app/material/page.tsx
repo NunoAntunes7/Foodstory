@@ -12,7 +12,7 @@ type Ev = { id: number; data: string; fonte: string; status: string; cliente: st
 type Emprestimo = { quantidade: number; estado: string; empresa_origem_id: number };
 type Cel = { itemId: number; qtd: number; recebido: number }; // recebido = aprovado de outras empresas
 
-const inp = "h-8 rounded border border-[#E7E6F0] bg-white px-1 text-sm text-right";
+const inp = "h-8 rounded border border-[#E4E4E0] bg-white px-1 text-sm text-right";
 
 function somarDias(dia: string, n: number) {
   const d = new Date(`${dia}T12:00:00`);
@@ -275,12 +275,12 @@ export default function MaterialSemanaPage() {
     [artigos, eventos, calc]
   );
 
-  if (!carregado) return <main className="max-w-full mx-auto px-4 py-8"><p className="text-sm text-[#6B6B76]">A carregar…</p></main>;
+  if (!carregado) return <main className="max-w-full mx-auto px-4 py-8"><p className="text-sm text-[#6B6B6B]">A carregar…</p></main>;
 
   return (
     <main className="px-4 py-6 max-w-[1600px] mx-auto">
       <h1 className="text-2xl font-medium">Lista de Material</h1>
-      <p className="text-sm text-[#6B6B76] mb-3">
+      <p className="text-sm text-[#6B6B6B] mb-3">
         Eventos da semana das fontes escolhidas (Foodstory, CCB, Vandelli, Regium; podes juntar várias), com o stock existente. Ao alocar quantidades a cada evento, o stock livre desce na hora.
       </p>
 
@@ -292,27 +292,27 @@ export default function MaterialSemanaPage() {
               <button
                 key={f}
                 onClick={() => setFontes((atuais) => (ativa ? (atuais.length > 1 ? atuais.filter((x) => x !== f) : atuais) : [...atuais, f]))}
-                className={`h-9 rounded-lg border px-3 text-sm font-medium ${ativa ? "border-brand-500 bg-brand-500 text-white" : "border-[#E7E6F0] bg-white text-[#4A4A55]"}`}
+                className={`h-9 rounded-lg border px-3 text-sm font-medium ${ativa ? "border-brand-500 bg-brand-500 text-white" : "border-[#E4E4E0] bg-white text-[#4A4A4A]"}`}
               >
                 {f}
               </button>
             );
           })}
         </div>
-        <button className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm" onClick={() => setDia(somarDias(ini, -7))}>←</button>
+        <button className="h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm" onClick={() => setDia(somarDias(ini, -7))}>←</button>
         <span className="text-sm font-medium">{diaPt(ini)} a {diaPt(fim)}</span>
-        <button className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm" onClick={() => setDia(somarDias(ini, 7))}>→</button>
-        <button className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm" onClick={() => setDia(hojeISO())}>Esta semana</button>
-        <label className="text-xs text-[#6B6B76] flex items-center gap-1 ml-2">
+        <button className="h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm" onClick={() => setDia(somarDias(ini, 7))}>→</button>
+        <button className="h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm" onClick={() => setDia(hojeISO())}>Esta semana</button>
+        <label className="text-xs text-[#6B6B6B] flex items-center gap-1 ml-2">
           <input type="checkbox" checked={incluirNaoGanhos} onChange={(e) => setIncluirNaoGanhos(e.target.checked)} />
           Incluir eventos ainda não adjudicados
         </label>
       </div>
 
-      {!podeEditar && <p className="text-xs rounded-lg bg-[#F7F7FB] px-3 py-2 mb-3">Só Operações e Direção podem alterar as quantidades.</p>}
+      {!podeEditar && <p className="text-xs rounded-lg bg-[#F6F6F4] px-3 py-2 mb-3">Só Operações e Direção podem alterar as quantidades.</p>}
       {erro && <p className="text-sm text-red-600 mb-3">{erro}</p>}
       {eventos.length === 0 && (
-        <p className="text-sm text-[#6B6B76] mb-3">Sem eventos {incluirNaoGanhos ? "" : "adjudicados "}de {rotulo} nesta semana.</p>
+        <p className="text-sm text-[#6B6B6B] mb-3">Sem eventos {incluirNaoGanhos ? "" : "adjudicados "}de {rotulo} nesta semana.</p>
       )}
       {(emFalta > 0 || soEmFalta) && (
         <div className="rounded-xl border border-red-200 bg-red-50 text-red-800 text-sm px-4 py-3 mb-3">
@@ -327,35 +327,35 @@ export default function MaterialSemanaPage() {
 
       <div className="flex flex-wrap items-center gap-2 mb-3">
         {CATEGORIAS_MATERIAL.map((c) => (
-          <button key={c} onClick={() => { setCatSel(c); setSoEmFalta(false); }} className={`h-8 rounded-lg border px-3 text-xs ${c === catSel ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"}`}>
+          <button key={c} onClick={() => { setCatSel(c); setSoEmFalta(false); }} className={`h-8 rounded-lg border px-3 text-xs ${c === catSel ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E4E4E0] bg-white text-[#6B6B6B]"}`}>
             {c}
           </button>
         ))}
-        <input className="h-8 rounded-lg border border-[#E7E6F0] px-2 text-sm w-56 ml-2" placeholder="Pesquisar artigo" value={pesquisa} onChange={(e) => setPesquisa(e.target.value)} />
+        <input className="h-8 rounded-lg border border-[#E4E4E0] px-2 text-sm w-56 ml-2" placeholder="Pesquisar artigo" value={pesquisa} onChange={(e) => setPesquisa(e.target.value)} />
         <button
           onClick={() => setSoComQtd((v) => !v)}
-          className={`h-8 rounded-lg border px-3 text-xs font-medium ${soComQtd ? "border-brand-500 bg-brand-500 text-white" : "border-[#E7E6F0] bg-white text-[#4A4A55]"}`}
+          className={`h-8 rounded-lg border px-3 text-xs font-medium ${soComQtd ? "border-brand-500 bg-brand-500 text-white" : "border-[#E4E4E0] bg-white text-[#4A4A4A]"}`}
           title="Mostra, de todas as categorias, as linhas com quantidade em qualquer evento"
         >
           {soComQtd ? "A mostrar só linhas com quantidade (clica para ver tudo)" : "Mostrar só linhas com quantidade"}
         </button>
       </div>
 
-      <div className="rounded-xl border border-[#E7E6F0] bg-white overflow-auto max-h-[70vh]">
+      <div className="rounded-xl border border-[#E4E4E0] bg-white overflow-auto max-h-[70vh]">
         <table className="text-sm border-separate border-spacing-0">
           <thead>
             <tr>
-              <th className="sticky top-0 left-0 z-40 bg-[#FAFAFD] text-left text-xs text-[#6B6B76] p-2 w-[280px] min-w-[280px] max-w-[280px] border-b border-[#E7E6F0]">Descrição</th>
-              <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[45px] min-w-[45px] max-w-[45px] border-b border-l border-[#E7E6F0] text-center text-[10px] leading-tight font-medium" style={{ left: 280 }}>Total semana</th>
-              <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[45px] min-w-[45px] max-w-[45px] border-b border-[#E7E6F0] text-center text-[10px] leading-tight font-medium" style={{ left: 325 }}>Stock {rotulo}</th>
-              <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[45px] min-w-[45px] max-w-[45px] border-b border-r-2 border-[#C9C8D6] text-center text-[10px] leading-tight font-medium" style={{ left: 370 }} title="Stock menos o pior dia da semana">Livre</th>
+              <th className="sticky top-0 left-0 z-40 bg-[#FAFAF8] text-left text-xs text-[#6B6B6B] p-2 w-[280px] min-w-[280px] max-w-[280px] border-b border-[#E4E4E0]">Descrição</th>
+              <th className="sticky top-0 z-40 bg-[#FAFAF8] text-xs p-2 w-[45px] min-w-[45px] max-w-[45px] border-b border-l border-[#E4E4E0] text-center text-[10px] leading-tight font-medium" style={{ left: 280 }}>Total semana</th>
+              <th className="sticky top-0 z-40 bg-[#FAFAF8] text-xs p-2 w-[45px] min-w-[45px] max-w-[45px] border-b border-[#E4E4E0] text-center text-[10px] leading-tight font-medium" style={{ left: 325 }}>Stock {rotulo}</th>
+              <th className="sticky top-0 z-40 bg-[#FAFAF8] text-xs p-2 w-[45px] min-w-[45px] max-w-[45px] border-b border-r-2 border-[#C9C9C4] text-center text-[10px] leading-tight font-medium" style={{ left: 370 }} title="Stock menos o pior dia da semana">Livre</th>
               {eventos.map((ev) => (
-                <th key={ev.id} className="sticky top-0 z-20 bg-[#FAFAFD] text-xs p-2 min-w-[130px] max-w-[160px] border-b border-l border-[#E7E6F0] align-top text-left">
+                <th key={ev.id} className="sticky top-0 z-20 bg-[#FAFAF8] text-xs p-2 min-w-[130px] max-w-[160px] border-b border-l border-[#E4E4E0] align-top text-left">
                   <a href={`/pipeline/${ev.id}/material`} className="text-brand-500 hover:underline block truncate" title={`${ev.cliente} — abrir a lista do evento`}>{ev.cliente}</a>
-                  <span className="block text-[#6B6B76] font-normal">{DIAS[(new Date(`${ev.data}T12:00:00`).getDay() + 6) % 7]} {diaPt(ev.data).slice(0, 5)} · {ev.pax ?? "—"} pax</span>
+                  <span className="block text-[#6B6B6B] font-normal">{DIAS[(new Date(`${ev.data}T12:00:00`).getDay() + 6) % 7]} {diaPt(ev.data).slice(0, 5)} · {ev.pax ?? "—"} pax</span>
                   {fontes.length > 1 && <span className="block text-[10px] font-medium text-brand-500">{ev.fonte}</span>}
                   {ev.tipo && <span className="block font-medium truncate" title={ev.tipo}>{ev.tipo}</span>}
-                  {ev.local && <span className="block text-[#6B6B76] font-normal truncate" title={ev.local}>{ev.local}</span>}
+                  {ev.local && <span className="block text-[#6B6B6B] font-normal truncate" title={ev.local}>{ev.local}</span>}
                   {ev.status !== "Ganho" && <span className="block text-[10px] text-yellow-700">{ev.status}</span>}
                 </th>
               ))}
@@ -366,22 +366,22 @@ export default function MaterialSemanaPage() {
               const c = calc(a);
               return (
                 <tr key={a.id}>
-                  <td className="sticky left-0 z-10 bg-white p-1.5 w-[280px] min-w-[280px] max-w-[280px] border-b border-[#F1F0F7]">
+                  <td className="sticky left-0 z-10 bg-white p-1.5 w-[280px] min-w-[280px] max-w-[280px] border-b border-[#EFEFEC]">
                     <div className="flex items-center gap-2">
-                      <div className="w-9 h-9 rounded bg-[#F1F0F7] overflow-hidden shrink-0 flex items-center justify-center">
-                        {a.thumb_path && urls[a.thumb_path] ? <img src={urls[a.thumb_path]} alt="" className="w-full h-full object-cover" /> : <span className="text-[9px] text-[#A3A3AE]">—</span>}
+                      <div className="w-9 h-9 rounded bg-[#EFEFEC] overflow-hidden shrink-0 flex items-center justify-center">
+                        {a.thumb_path && urls[a.thumb_path] ? <img src={urls[a.thumb_path]} alt="" className="w-full h-full object-cover" /> : <span className="text-[9px] text-[#A3A3A3]">—</span>}
                       </div>
                       <div className="min-w-0">
                         <p className="truncate max-w-[220px]" title={a.nome}>{a.nome}</p>
                         {(soComQtd || soEmFalta) && <p className="text-[10px] text-brand-500">{categorias.find((c) => c.id === a.categoria_id)?.nome}</p>}
-                        <p className="text-[10px] text-[#6B6B76]">{a.codigo}{a.unidade ? ` · ${a.unidade}` : ""}{a.unidade_alt ? ` · 1 ${a.unidade_alt} = ${a.qtd_por_alt}` : ""}</p>
+                        <p className="text-[10px] text-[#6B6B6B]">{a.codigo}{a.unidade ? ` · ${a.unidade}` : ""}{a.unidade_alt ? ` · 1 ${a.unidade_alt} = ${a.qtd_por_alt}` : ""}</p>
                       </div>
                     </div>
                   </td>
-                  <td className="sticky z-10 bg-white p-1 w-[45px] min-w-[45px] max-w-[45px] text-center border-b border-l border-[#F1F0F7]" style={{ left: 280 }}>{c.total ? fmtQ(c.total) : ""}</td>
-                  <td className="sticky z-10 bg-white p-1 w-[45px] min-w-[45px] max-w-[45px] text-center border-b border-[#F1F0F7] text-[#6B6B76]" style={{ left: 325 }}>{fmtQ(c.stock)}</td>
+                  <td className="sticky z-10 bg-white p-1 w-[45px] min-w-[45px] max-w-[45px] text-center border-b border-l border-[#EFEFEC]" style={{ left: 280 }}>{c.total ? fmtQ(c.total) : ""}</td>
+                  <td className="sticky z-10 bg-white p-1 w-[45px] min-w-[45px] max-w-[45px] text-center border-b border-[#EFEFEC] text-[#6B6B6B]" style={{ left: 325 }}>{fmtQ(c.stock)}</td>
                   <td
-                    className={`sticky z-10 bg-white p-1 w-[45px] min-w-[45px] max-w-[45px] text-center font-medium border-b border-r-2 border-[#C9C8D6] ${c.livre < 0 ? "text-red-600" : ""}`}
+                    className={`sticky z-10 bg-white p-1 w-[45px] min-w-[45px] max-w-[45px] text-center font-medium border-b border-r-2 border-[#C9C9C4] ${c.livre < 0 ? "text-red-600" : ""}`}
                     style={{ left: 370 }}
                     title={c.diaPior ? `Pior dia: ${diaPt(c.diaPior)} (${fmtQ(c.pior)} em uso)` : ""}
                   >
@@ -391,7 +391,7 @@ export default function MaterialSemanaPage() {
                     const k = `${ev.id}:${a.id}`;
                     const q = qtdDe(ev, a);
                     return (
-                      <td key={ev.id} className="p-1 border-b border-l border-[#F1F0F7] text-right">
+                      <td key={ev.id} className="p-1 border-b border-l border-[#EFEFEC] text-right">
                         <input
                           disabled={!podeEditar}
                           inputMode="text"
@@ -407,11 +407,11 @@ export default function MaterialSemanaPage() {
                 </tr>
               );
             })}
-            {linhas.length === 0 && <tr><td colSpan={eventos.length + 4} className="p-6 text-center text-[#6B6B76]">Sem artigos.</td></tr>}
+            {linhas.length === 0 && <tr><td colSpan={eventos.length + 4} className="p-6 text-center text-[#6B6B6B]">Sem artigos.</td></tr>}
           </tbody>
         </table>
       </div>
-      <p className="text-xs text-[#6B6B76] mt-2">
+      <p className="text-xs text-[#6B6B6B] mt-2">
         «Livre» = stock de {rotulo} menos o pior dia da semana (o material volta ao armazém no fim de cada evento). Valores a vermelho = não chega.
         Pedidos de stock a outra empresa fazem-se na lista de cada evento (clica no nome do evento).
       </p>

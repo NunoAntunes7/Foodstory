@@ -20,9 +20,9 @@ type VersaoResumo = {
   cabecalho: CsCabecalho; conteudo: CsConteudo;
 };
 
-const campo = "w-full h-10 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm";
-const area = "w-full rounded-lg border border-[#E7E6F0] bg-white px-3 py-2 text-sm";
-const rotulo = "block text-xs mb-1 text-[#6B6B76]";
+const campo = "w-full h-10 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm";
+const area = "w-full rounded-lg border border-[#E4E4E0] bg-white px-3 py-2 text-sm";
+const rotulo = "block text-xs mb-1 text-[#6B6B6B]";
 
 function quando(v: string) {
   const d = new Date(v);
@@ -248,7 +248,7 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
   }
 
   if (!carregado) {
-    return <main className="max-w-4xl mx-auto px-4 py-8"><p className="text-sm text-[#6B6B76]">A carregar…</p></main>;
+    return <main className="max-w-4xl mx-auto px-4 py-8"><p className="text-sm text-[#6B6B6B]">A carregar…</p></main>;
   }
   if (!cabecalho) {
     return <main className="max-w-4xl mx-auto px-4 py-8"><p className="text-sm text-red-600">{erro}</p></main>;
@@ -256,7 +256,7 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
 
   const linhaInfo = (r: string, v: string) => (
     <div>
-      <p className="text-xs text-[#6B6B76]">{r}</p>
+      <p className="text-xs text-[#6B6B6B]">{r}</p>
       <p className="text-sm font-medium">{v || "—"}</p>
     </div>
   );
@@ -270,26 +270,26 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
       <main className="max-w-4xl mx-auto px-4 py-8 print:hidden">
         <div className="flex items-start justify-between flex-wrap gap-3 mb-6">
           <div>
-            <a href={`/pipeline/${pipelineId}/editar`} className="text-xs text-[#6B6B76] hover:underline">← Evento</a>
+            <a href={`/pipeline/${pipelineId}/editar`} className="text-xs text-[#6B6B6B] hover:underline">← Evento</a>
             <h1 className="text-xl font-medium mt-1">
-              Comunicação de Serviço {numero && <span className="text-[#6B6B76]">· {numero} · V{versao}</span>}
+              Comunicação de Serviço {numero && <span className="text-[#6B6B6B]">· {numero} · V{versao}</span>}
             </h1>
           </div>
           <div className="flex items-center gap-2">
-            <a href={`/pipeline/${pipelineId}/material`} className="h-10 rounded-lg border border-[#E7E6F0] bg-white px-4 text-sm flex items-center hover:border-brand-400">
+            <a href={`/pipeline/${pipelineId}/material`} className="h-10 rounded-lg border border-[#E4E4E0] bg-white px-4 text-sm flex items-center hover:border-brand-400">
               Lista de Material
             </a>
-            {csId && <HistoricoRegisto tabela="cs" registoId={csId} className="h-10 rounded-lg border border-[#E7E6F0] bg-white px-4 text-sm hover:border-brand-400" />}
-            <select className="h-10 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm" value={estado} onChange={(e) => { setEstado(e.target.value); setAviso(""); }}>
+            {csId && <HistoricoRegisto tabela="cs" registoId={csId} className="h-10 rounded-lg border border-[#E4E4E0] bg-white px-4 text-sm hover:border-brand-400" />}
+            <select className="h-10 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm" value={estado} onChange={(e) => { setEstado(e.target.value); setAviso(""); }}>
               {ESTADOS_CS.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-            <button type="button" onClick={() => pedirImpressao({ id: 0, versao: versao || 1, estado, criado_em: "", autor: "", nota: null, cabecalho, conteudo })} className="h-10 rounded-lg border border-[#E7E6F0] bg-white px-4 text-sm hover:border-brand-400">
+            <button type="button" onClick={() => pedirImpressao({ id: 0, versao: versao || 1, estado, criado_em: "", autor: "", nota: null, cabecalho, conteudo })} className="h-10 rounded-lg border border-[#E4E4E0] bg-white px-4 text-sm hover:border-brand-400">
               Imprimir / PDF
             </button>
           </div>
         </div>
 
-        <section className="rounded-xl border border-[#E7E6F0] bg-white p-5 mb-4">
+        <section className="rounded-xl border border-[#E4E4E0] bg-white p-5 mb-4">
           <h2 className="text-sm font-medium mb-3">Dados do evento (vêm do Pipeline)</h2>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-4">
             {linhaInfo("Data", cabecalho.data.split("-").reverse().join("/"))}
@@ -314,7 +314,7 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
           </div>
         </section>
 
-        <section className="rounded-xl border border-[#E7E6F0] bg-white p-5 mb-4">
+        <section className="rounded-xl border border-[#E4E4E0] bg-white p-5 mb-4">
           <h2 className="text-sm font-medium mb-3">Participantes</h2>
           <div className="grid grid-cols-3 gap-3">
             <div><label className={rotulo}>Convidados adultos</label><input type="number" min="0" className={campo} value={conteudo.convidados_adultos} onChange={(e) => set("convidados_adultos", e.target.value)} /></div>
@@ -323,7 +323,7 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
           </div>
         </section>
 
-        <section className="rounded-xl border border-[#E7E6F0] bg-white p-5 mb-4 space-y-4">
+        <section className="rounded-xl border border-[#E4E4E0] bg-white p-5 mb-4 space-y-4">
           <h2 className="text-sm font-medium">Conteúdo</h2>
           {([
             ["descricao", "Descrição do evento", 3],
@@ -347,14 +347,14 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
 
         <CsAnexos pipelineId={pipelineId} meuId={meuId} />
 
-        <section className="rounded-xl border border-[#E7E6F0] bg-white p-5 mb-4">
+        <section className="rounded-xl border border-[#E4E4E0] bg-white p-5 mb-4">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-medium">Pessoal de sala incluído na proposta</h2>
             <button type="button" className="text-xs text-brand-500 hover:underline" onClick={() => set("pessoal", [...conteudo.pessoal, { funcao: FUNCOES_PESSOAL[0], numero: "", entrada: "", saida: "" }])}>
               + Adicionar grupo
             </button>
           </div>
-          {conteudo.pessoal.length === 0 && <p className="text-xs text-[#6B6B76]">Sem grupos. Podes juntar vários, com horários diferentes.</p>}
+          {conteudo.pessoal.length === 0 && <p className="text-xs text-[#6B6B6B]">Sem grupos. Podes juntar vários, com horários diferentes.</p>}
           <div className="space-y-2">
             {conteudo.pessoal.map((p, i) => (
               <div key={i} className="grid grid-cols-[1fr_80px_110px_110px_auto] gap-2 items-end">
@@ -371,7 +371,7 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
           </div>
         </section>
 
-        <section className="rounded-xl border border-[#E7E6F0] bg-white p-5 mb-4">
+        <section className="rounded-xl border border-[#E4E4E0] bg-white p-5 mb-4">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-sm font-medium">Momentos de serviço</h2>
             <button type="button" className="text-xs text-brand-500 hover:underline"
@@ -379,10 +379,10 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
               + Adicionar momento
             </button>
           </div>
-          {conteudo.momentos.length === 0 && <p className="text-xs text-[#6B6B76]">Sem momentos. A lista de momentos gere-se no Back Office.</p>}
+          {conteudo.momentos.length === 0 && <p className="text-xs text-[#6B6B6B]">Sem momentos. A lista de momentos gere-se no Back Office.</p>}
           <div className="space-y-4">
             {conteudo.momentos.map((m, i) => (
-              <div key={i} className="rounded-lg border border-[#F1F0F7] p-3">
+              <div key={i} className="rounded-lg border border-[#EFEFEC] p-3">
                 <div className="grid grid-cols-[1fr_110px_110px_auto] gap-2 items-end mb-2">
                   <div><label className={rotulo}>Momento</label>
                     <select className={campo} value={m.momento} onChange={(e) => mudarMomento(i, { momento: e.target.value })}>
@@ -407,7 +407,7 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
         {erro && <p className="text-sm text-red-600 mb-2">{erro}</p>}
         {aviso && !erro && <p className="text-sm text-green-700 mb-2">{aviso}</p>}
         <div className="flex flex-wrap items-center gap-3 mb-8">
-          <input className="h-10 flex-1 min-w-[220px] rounded-lg border border-[#E7E6F0] px-3 text-sm" placeholder="Nota da alteração (opcional, fica no histórico)" value={nota} onChange={(e) => setNota(e.target.value)} />
+          <input className="h-10 flex-1 min-w-[220px] rounded-lg border border-[#E4E4E0] px-3 text-sm" placeholder="Nota da alteração (opcional, fica no histórico)" value={nota} onChange={(e) => setNota(e.target.value)} />
           <button type="button" onClick={guardar} disabled={aGuardar} className="h-10 rounded-lg bg-brand-500 text-white text-sm font-medium px-5 hover:bg-brand-600 disabled:opacity-60">
             {aGuardar ? "A guardar…" : csId ? "Guardar nova versão" : "Criar CS"}
           </button>
@@ -418,14 +418,14 @@ export default function CsForm({ pipelineId }: { pipelineId: number }) {
         </div>
 
         {versoes.length > 0 && (
-          <section className="rounded-xl border border-[#E7E6F0] bg-white p-5">
+          <section className="rounded-xl border border-[#E4E4E0] bg-white p-5">
             <h2 className="text-sm font-medium mb-3">Histórico de versões</h2>
-            <ul className="divide-y divide-[#F1F0F7] text-sm">
+            <ul className="divide-y divide-[#EFEFEC] text-sm">
               {versoes.map((v) => (
                 <li key={v.id} className="py-2 flex items-center gap-3">
                   <span className="font-medium w-10">V{v.versao}</span>
                   <span className="flex-1 min-w-0">
-                    <span className="text-[#6B6B76]">{quando(v.criado_em)} · {v.autor} · {v.estado}</span>
+                    <span className="text-[#6B6B6B]">{quando(v.criado_em)} · {v.autor} · {v.estado}</span>
                     {v.nota && <span className="block text-xs">{v.nota}</span>}
                   </span>
                   <button type="button" className="text-xs text-brand-500 hover:underline" onClick={() => pedirImpressao(v)}>

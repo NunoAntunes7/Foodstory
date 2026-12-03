@@ -72,8 +72,8 @@ export default function DefinirPasswordPage() {
   if (semSessao) {
     return (
       <main className="min-h-screen flex items-center justify-center px-4">
-        <div className="w-full max-w-sm rounded-xl bg-white border border-[#E7E6F0] p-6 text-center">
-          <p className="text-sm text-[#6B6B76]">
+        <div className="w-full max-w-sm rounded-xl bg-white border border-[#E4E4E0] p-6 text-center">
+          <p className="text-sm text-[#6B6B6B]">
             Este link já não é válido ou expirou. Pede um novo convite/reset de password.
           </p>
         </div>
@@ -84,32 +84,32 @@ export default function DefinirPasswordPage() {
   if (!pronto) {
     return (
       <main className="min-h-screen flex items-center justify-center px-4">
-        <p className="text-sm text-[#6B6B76]">A validar o link…</p>
+        <p className="text-sm text-[#6B6B6B]">A validar o link…</p>
       </main>
     );
   }
 
   return (
     <main className="min-h-screen flex items-center justify-center px-4">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm rounded-xl bg-white border border-[#E7E6F0] p-6">
+      <form onSubmit={handleSubmit} className="w-full max-w-sm rounded-xl bg-white border border-[#E4E4E0] p-6">
         <h1 className="text-lg font-medium mb-1">Definir password</h1>
-        <p className="text-sm text-[#6B6B76] mb-6">Escolhe uma password para a tua conta.</p>
+        <p className="text-sm text-[#6B6B6B] mb-6">Escolhe uma password para a tua conta.</p>
 
-        <label className="block text-xs text-[#6B6B76] mb-1">Nova password</label>
+        <label className="block text-xs text-[#6B6B6B] mb-1">Nova password</label>
         <input
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="w-full h-10 rounded-lg border border-[#E7E6F0] px-3 text-sm mb-4"
+          className="w-full h-10 rounded-lg border border-[#E4E4E0] px-3 text-sm mb-4"
           placeholder="Mínimo 8 caracteres"
         />
 
-        <label className="block text-xs text-[#6B6B76] mb-1">Confirmar password</label>
+        <label className="block text-xs text-[#6B6B6B] mb-1">Confirmar password</label>
         <input
           type="password"
           value={confirmar}
           onChange={(e) => setConfirmar(e.target.value)}
-          className="w-full h-10 rounded-lg border border-[#E7E6F0] px-3 text-sm"
+          className="w-full h-10 rounded-lg border border-[#E4E4E0] px-3 text-sm"
         />
 
         {erro && <p className="text-xs text-status-perdido mt-3">{erro}</p>}

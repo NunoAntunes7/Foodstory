@@ -17,7 +17,7 @@ type Linha = {
 };
 
 const POR_PAGINA = 100;
-const sel = "h-9 rounded-lg border border-[#E7E6F0] bg-white px-2 text-sm";
+const sel = "h-9 rounded-lg border border-[#E4E4E0] bg-white px-2 text-sm";
 const OP: Record<string, { texto: string; cor: string }> = {
   INSERT: { texto: "Criado", cor: "bg-green-50 text-green-700" },
   UPDATE: { texto: "Alterado", cor: "bg-amber-50 text-amber-700" },
@@ -108,12 +108,12 @@ export default function AuditoriaPage() {
     setPagina(0);
   }
 
-  if (!carregado) return <main className="max-w-6xl mx-auto px-4 py-8"><p className="text-sm text-[#6B6B76]">A carregar…</p></main>;
+  if (!carregado) return <main className="max-w-6xl mx-auto px-4 py-8"><p className="text-sm text-[#6B6B6B]">A carregar…</p></main>;
   if (!direcao)
     return (
       <main className="max-w-3xl mx-auto px-4 py-8">
         <h1 className="text-xl font-medium mb-2">Registo de alterações</h1>
-        <p className="text-sm text-[#6B6B76]">Esta área está disponível apenas para a Direção.</p>
+        <p className="text-sm text-[#6B6B6B]">Esta área está disponível apenas para a Direção.</p>
       </main>
     );
 
@@ -122,7 +122,7 @@ export default function AuditoriaPage() {
   return (
     <main className="max-w-6xl mx-auto px-4 py-6">
       <h1 className="text-2xl font-medium">Registo de alterações</h1>
-      <p className="text-sm text-[#6B6B76] mb-4">Quem alterou o quê e quando, em todos os dados da aplicação. Não pode ser editado nem apagado.</p>
+      <p className="text-sm text-[#6B6B6B] mb-4">Quem alterou o quê e quando, em todos os dados da aplicação. Não pode ser editado nem apagado.</p>
 
       <div className="flex flex-wrap gap-2 mb-3">
         <select className={sel} value={fTabela} onChange={(e) => filtrar(() => setFTabela(e.target.value))}>
@@ -140,17 +140,17 @@ export default function AuditoriaPage() {
           <option value="DELETE">Eliminado</option>
         </select>
         <input className={`${sel} w-28`} placeholder="Nº registo" value={fRegisto} onChange={(e) => filtrar(() => setFRegisto(e.target.value))} />
-        <label className="text-xs text-[#6B6B76] flex items-center gap-1">De <input type="date" className={sel} value={fDe} onChange={(e) => filtrar(() => setFDe(e.target.value))} /></label>
-        <label className="text-xs text-[#6B6B76] flex items-center gap-1">Até <input type="date" className={sel} value={fAte} onChange={(e) => filtrar(() => setFAte(e.target.value))} /></label>
-        <button onClick={carregar} className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm hover:border-brand-400">Atualizar</button>
-        <span className="text-xs text-[#6B6B76] ml-auto self-center">{total} registos</span>
+        <label className="text-xs text-[#6B6B6B] flex items-center gap-1">De <input type="date" className={sel} value={fDe} onChange={(e) => filtrar(() => setFDe(e.target.value))} /></label>
+        <label className="text-xs text-[#6B6B6B] flex items-center gap-1">Até <input type="date" className={sel} value={fAte} onChange={(e) => filtrar(() => setFAte(e.target.value))} /></label>
+        <button onClick={carregar} className="h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm hover:border-brand-400">Atualizar</button>
+        <span className="text-xs text-[#6B6B6B] ml-auto self-center">{total} registos</span>
       </div>
 
       {erro && <p className="text-sm text-red-600 mb-3">{erro}</p>}
 
-      <div className="rounded-xl border border-[#E7E6F0] bg-white overflow-auto">
+      <div className="rounded-xl border border-[#E4E4E0] bg-white overflow-auto">
         <table className="w-full text-sm">
-          <thead className="bg-[#FAFAFD] text-xs text-[#6B6B76] text-left">
+          <thead className="bg-[#FAFAF8] text-xs text-[#6B6B6B] text-left">
             <tr><th className="p-2">Data/hora</th><th className="p-2">Utilizador</th><th className="p-2">Ação</th><th className="p-2">Tabela</th><th className="p-2">Registo</th><th className="p-2">O que mudou</th></tr>
           </thead>
           <tbody>
@@ -158,7 +158,7 @@ export default function AuditoriaPage() {
               const campos = Object.entries(l.alteracoes ?? {});
               const mostrar = aberta === l.id ? campos : campos.slice(0, 2);
               return (
-                <tr key={l.id} className="border-t border-[#F1F0F7] align-top cursor-pointer hover:bg-[#FAFAFD]" onClick={() => setAberta(aberta === l.id ? null : l.id)}>
+                <tr key={l.id} className="border-t border-[#EFEFEC] align-top cursor-pointer hover:bg-[#FAFAF8]" onClick={() => setAberta(aberta === l.id ? null : l.id)}>
                   <td className="p-2 whitespace-nowrap text-xs">{new Date(l.criado_em).toLocaleString("pt-PT")}</td>
                   <td className="p-2">{l.utilizador_nome ?? "—"}</td>
                   <td className="p-2"><span className={`text-xs rounded px-2 py-0.5 ${OP[l.operacao].cor}`}>{OP[l.operacao].texto}</span></td>
@@ -169,26 +169,26 @@ export default function AuditoriaPage() {
                       <div key={campo} className="break-words">
                         <span className="font-medium">{campo}</span>:{" "}
                         {l.operacao === "UPDATE" ? (
-                          <><span className="text-[#6B6B76]">{valor(v?.de)}</span> → {valor(v?.para)}</>
+                          <><span className="text-[#6B6B6B]">{valor(v?.de)}</span> → {valor(v?.para)}</>
                         ) : (
-                          <span className="text-[#6B6B76]">{valor(v)}</span>
+                          <span className="text-[#6B6B6B]">{valor(v)}</span>
                         )}
                       </div>
                     ))}
-                    {campos.length > mostrar.length && <span className="text-[#6B6B76]">+{campos.length - mostrar.length} campos (clicar para ver)</span>}
+                    {campos.length > mostrar.length && <span className="text-[#6B6B6B]">+{campos.length - mostrar.length} campos (clicar para ver)</span>}
                   </td>
                 </tr>
               );
             })}
-            {linhas.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-[#6B6B76]">Sem alterações registadas.</td></tr>}
+            {linhas.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-[#6B6B6B]">Sem alterações registadas.</td></tr>}
           </tbody>
         </table>
       </div>
 
       <div className="flex items-center justify-between mt-3 text-sm">
-        <button disabled={pagina === 0} onClick={() => setPagina(pagina - 1)} className="h-9 rounded-lg border border-[#E7E6F0] px-3 disabled:opacity-40">← Anterior</button>
-        <span className="text-xs text-[#6B6B76]">Página {pagina + 1} de {paginas}</span>
-        <button disabled={pagina + 1 >= paginas} onClick={() => setPagina(pagina + 1)} className="h-9 rounded-lg border border-[#E7E6F0] px-3 disabled:opacity-40">Seguinte →</button>
+        <button disabled={pagina === 0} onClick={() => setPagina(pagina - 1)} className="h-9 rounded-lg border border-[#E4E4E0] px-3 disabled:opacity-40">← Anterior</button>
+        <span className="text-xs text-[#6B6B6B]">Página {pagina + 1} de {paginas}</span>
+        <button disabled={pagina + 1 >= paginas} onClick={() => setPagina(pagina + 1)} className="h-9 rounded-lg border border-[#E4E4E0] px-3 disabled:opacity-40">Seguinte →</button>
       </div>
     </main>
   );

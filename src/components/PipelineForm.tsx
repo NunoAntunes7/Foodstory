@@ -53,7 +53,7 @@ const ESTADO_INICIAL: FormState = {
 };
 
 function inputClass(invalido?: boolean) {
-  return `w-full h-10 rounded-lg border px-3 text-sm ${invalido ? "border-red-400" : "border-[#E7E6F0]"}`;
+  return `w-full h-10 rounded-lg border px-3 text-sm ${invalido ? "border-red-400" : "border-[#E4E4E0]"}`;
 }
 
 function eur(v: number | null): string {
@@ -66,17 +66,17 @@ function pct(v: number | null): string {
 function Grupo({ titulo, abertoInicial, children }: { titulo: string; abertoInicial?: boolean; children: React.ReactNode }) {
   const [aberto, setAberto] = useState(!!abertoInicial);
   return (
-    <section className="rounded-xl border border-[#E7E6F0] bg-white">
+    <section className="rounded-xl border border-[#E4E4E0] bg-white">
       <button type="button" onClick={() => setAberto(!aberto)} className="w-full flex items-center justify-between p-5 text-left">
         <h2 className="text-sm font-medium">{titulo}</h2>
-        <span className="text-[#6B6B76] text-xs">{aberto ? "▲" : "▼"}</span>
+        <span className="text-[#6B6B6B] text-xs">{aberto ? "▲" : "▼"}</span>
       </button>
       <div className={aberto ? "px-5 pb-5" : "hidden"}>{children}</div>
     </section>
   );
 }
 function labelClass(obrigatorio?: boolean) {
-  return `block text-xs mb-1 ${obrigatorio ? "text-[#3A3A44] font-medium" : "text-[#6B6B76]"}`;
+  return `block text-xs mb-1 ${obrigatorio ? "text-[#3A3A44] font-medium" : "text-[#6B6B6B]"}`;
 }
 
 async function resolveOuCriar(table: "clientes" | "sources", nome: string): Promise<number | null> {
@@ -519,7 +519,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
   if (!carregado) {
     return (
       <main className="max-w-3xl mx-auto px-4 py-8">
-        <p className="text-sm text-[#6B6B76]">A carregar…</p>
+        <p className="text-sm text-[#6B6B6B]">A carregar…</p>
       </main>
     );
   }
@@ -527,7 +527,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
   return (
     <main className="max-w-3xl mx-auto px-4 py-8">
       <div className="mb-6">
-        <a href="/pipeline" className="text-xs text-[#6B6B76] hover:underline">← Pipeline</a>
+        <a href="/pipeline" className="text-xs text-[#6B6B6B] hover:underline">← Pipeline</a>
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <h1 className="text-xl font-medium mt-1">{modoEdicao ? "Editar evento" : "Novo evento"}</h1>
           {modoEdicao && (
@@ -536,7 +536,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
           {modoEdicao && (
             <a
               href={`/pipeline/${eventoId}/material`}
-              className="rounded-lg border border-[#E7E6F0] bg-white text-sm px-4 h-9 flex items-center hover:border-brand-400"
+              className="rounded-lg border border-[#E4E4E0] bg-white text-sm px-4 h-9 flex items-center hover:border-brand-400"
             >
               Lista de Material
             </a>
@@ -544,7 +544,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
           {modoEdicao && (
             <a
               href={`/pipeline/${eventoId}/cs`}
-              className="rounded-lg border border-[#E7E6F0] bg-white text-sm px-4 h-9 flex items-center hover:border-brand-400"
+              className="rounded-lg border border-[#E4E4E0] bg-white text-sm px-4 h-9 flex items-center hover:border-brand-400"
             >
               Comunicação de Serviço (CS)
             </a>
@@ -629,7 +629,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
                   key={u.id}
                   onClick={() => toggleComercial(u.id)}
                   className={`h-8 rounded-lg border px-3 text-xs transition-colors ${
-                    form.comerciais.includes(u.id) ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"
+                    form.comerciais.includes(u.id) ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E4E4E0] bg-white text-[#6B6B6B]"
                   }`}
                 >
                   {u.nome}
@@ -643,7 +643,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelClass()}>CS (gerado pela app)</label>
-              <input className={`${inputClass()} bg-[#F7F7FB]`} value={form.cs_versao} readOnly placeholder="Gerado automaticamente" />
+              <input className={`${inputClass()} bg-[#F6F6F4]`} value={form.cs_versao} readOnly placeholder="Gerado automaticamente" />
             </div>
             <div>
               <label className={labelClass()}>N Fatura</label>
@@ -654,7 +654,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
             <div><label className={labelClass()}>Comissão recebida</label>{campoValor("comissao_recebida")}</div>
             <div><label className={labelClass()}>SUP</label>{campoValor("sup")}</div>
           </div>
-          <p className="mt-3 text-[11px] text-[#6B6B76]">Podes escrever contas, como 1967+980+240 ou pax*126.</p>
+          <p className="mt-3 text-[11px] text-[#6B6B6B]">Podes escrever contas, como 1967+980+240 ou pax*126.</p>
         </Grupo>
 
         <Grupo titulo="Custos de produção (pessoal)">
@@ -697,7 +697,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
             ].map(([label, valor]) => (
               <div key={label}>
                 <label className={labelClass()}>{label}</label>
-                <div className="h-10 rounded-lg border border-[#E7E6F0] bg-[#F7F7FB] px-3 flex items-center text-sm">{valor}</div>
+                <div className="h-10 rounded-lg border border-[#E4E4E0] bg-[#F6F6F4] px-3 flex items-center text-sm">{valor}</div>
               </div>
             ))}
           </div>
@@ -713,7 +713,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
           >
             {aGuardar ? "A guardar…" : "Guardar"}
           </button>
-          <a href="/pipeline" className="rounded-lg border border-[#E7E6F0] text-sm font-medium px-5 h-10 flex items-center hover:border-brand-400 transition-colors">
+          <a href="/pipeline" className="rounded-lg border border-[#E4E4E0] text-sm font-medium px-5 h-10 flex items-center hover:border-brand-400 transition-colors">
             Cancelar
           </a>
         </div>

@@ -39,7 +39,7 @@ export default function TarefasEvento({
   }, [pipelineId]);
 
   return (
-    <section className="rounded-xl border border-[#E7E6F0] bg-white p-5">
+    <section className="rounded-xl border border-[#E4E4E0] bg-white p-5">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-sm font-medium">{titulo}</h2>
         <button type="button" onClick={() => setACriar((v) => !v)} className="text-xs text-brand-500 hover:underline">
@@ -48,7 +48,7 @@ export default function TarefasEvento({
       </div>
 
       {aCriar && (
-        <div className="mb-4 border-b border-[#F1F0F7] pb-4">
+        <div className="mb-4 border-b border-[#EFEFEC] pb-4">
           <TarefaForm
             utilizadores={utilizadores}
             meuId={meuUtilizadorId}
@@ -61,8 +61,8 @@ export default function TarefasEvento({
         </div>
       )}
 
-      {!carregado && <p className="text-xs text-[#6B6B76]">A carregar…</p>}
-      {carregado && tarefas.length === 0 && <p className="text-xs text-[#6B6B76]">Sem tarefas para este evento.</p>}
+      {!carregado && <p className="text-xs text-[#6B6B6B]">A carregar…</p>}
+      {carregado && tarefas.length === 0 && <p className="text-xs text-[#6B6B6B]">Sem tarefas para este evento.</p>}
 
       <div className="space-y-2">
         {tarefas.map((t) => (

@@ -86,15 +86,15 @@ export default function CsAnexos({ pipelineId, meuId }: { pipelineId: number; me
   }
 
   return (
-    <section className="rounded-xl border border-[#E7E6F0] bg-white p-5 mb-4">
+    <section className="rounded-xl border border-[#E4E4E0] bg-white p-5 mb-4">
       <div className="flex items-start justify-between gap-3 mb-1">
         <div>
           <h2 className="text-sm font-medium">Anexos</h2>
-          <p className="text-xs text-[#6B6B76]">
+          <p className="text-xs text-[#6B6B6B]">
             Uma página por anexo · seating plan, venue, referências. Os PDFs são importados como páginas. Saem no fim do PDF da CS.
           </p>
         </div>
-        <button type="button" onClick={() => input.current?.click()} className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-xs hover:border-brand-400 shrink-0">
+        <button type="button" onClick={() => input.current?.click()} className="h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-xs hover:border-brand-400 shrink-0">
           + Adicionar anexos
         </button>
       </div>
@@ -114,11 +114,11 @@ export default function CsAnexos({ pipelineId, meuId }: { pipelineId: number; me
         onDragLeave={() => setAArrastar(false)}
         onDrop={(e) => { e.preventDefault(); setAArrastar(false); receber(e.dataTransfer.files); }}
         className={`mt-3 rounded-xl border-2 border-dashed px-4 py-8 text-center cursor-pointer transition-colors ${
-          aArrastar ? "border-brand-400 bg-brand-50" : "border-[#E7E6F0] bg-[#FAFAFC]"
+          aArrastar ? "border-brand-400 bg-brand-50" : "border-[#E4E4E0] bg-[#FAFAF8]"
         }`}
       >
         <p className="text-sm font-medium">Arraste ficheiros para aqui ou clique para procurar</p>
-        <p className="text-xs text-[#6B6B76] mt-1">PDF, JPG, PNG ou WebP · até 20 MB por ficheiro</p>
+        <p className="text-xs text-[#6B6B6B] mt-1">PDF, JPG, PNG ou WebP · até 20 MB por ficheiro</p>
         {estado && <p className="text-xs text-brand-600 mt-2">{estado}</p>}
       </div>
 
@@ -127,14 +127,14 @@ export default function CsAnexos({ pipelineId, meuId }: { pipelineId: number; me
       {anexos.length > 0 && (
         <ul className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
           {anexos.map((a, i) => (
-            <li key={a.id} className="rounded-lg border border-[#E7E6F0] overflow-hidden bg-white">
-              <button type="button" onClick={() => setAmpliado(a)} className="block w-full bg-[#F7F7FB]">
+            <li key={a.id} className="rounded-lg border border-[#E4E4E0] overflow-hidden bg-white">
+              <button type="button" onClick={() => setAmpliado(a)} className="block w-full bg-[#F6F6F4]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={a.url} alt={a.nome} className="w-full h-32 object-contain" />
               </button>
               <div className="p-2">
                 <p className="text-[11px] truncate" title={a.nome}>{i + 1}. {a.nome}</p>
-                <p className="text-[10px] text-[#6B6B76]">{kb(a.tamanho)}</p>
+                <p className="text-[10px] text-[#6B6B6B]">{kb(a.tamanho)}</p>
                 <div className="flex items-center gap-2 mt-1 text-[11px]">
                   <button type="button" disabled={i === 0} onClick={() => mover(i, -1)} className="text-brand-500 disabled:opacity-30">Subir</button>
                   <button type="button" disabled={i === anexos.length - 1} onClick={() => mover(i, 1)} className="text-brand-500 disabled:opacity-30">Descer</button>

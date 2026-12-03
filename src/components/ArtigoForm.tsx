@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { CATEGORIAS_COM_UNIDADE_ALT, enviarFoto, formatarQtd, lerQtd, urlsAssinadas, type Armazem, type Artigo, type Categoria, type Empresa, type Subgrupo } from "@/lib/inventario";
 
-const campo = "h-9 w-full rounded-lg border border-[#E7E6F0] bg-white px-2 text-sm";
+const campo = "h-9 w-full rounded-lg border border-[#E4E4E0] bg-white px-2 text-sm";
 
 export default function ArtigoForm({
   artigo, categoria, subgrupos, armazens, empresas, stockInicial, minInicial, onGuardado, onFechar,
@@ -116,71 +116,71 @@ export default function ArtigoForm({
                 tabela="inv_artigos"
                 registoId={artigo.id}
                 extras={[{ tabela: "inv_stock", prefixo: `${artigo.id}/`, rotulo: "stock" }]}
-                className="h-8 rounded-lg border border-[#E7E6F0] px-3 text-xs hover:border-brand-400"
+                className="h-8 rounded-lg border border-[#E4E4E0] px-3 text-xs hover:border-brand-400"
               />
             )}
-            <button onClick={onFechar} className="text-sm text-[#6B6B76]">Fechar</button>
+            <button onClick={onFechar} className="text-sm text-[#6B6B6B]">Fechar</button>
           </div>
         </div>
 
         <div className="flex gap-4 mb-4">
           <div
-            className={`w-28 h-28 shrink-0 rounded-lg border border-[#E7E6F0] bg-[#FAFAFD] flex items-center justify-center overflow-hidden ${previa ? "cursor-zoom-in" : ""}`}
+            className={`w-28 h-28 shrink-0 rounded-lg border border-[#E4E4E0] bg-[#FAFAF8] flex items-center justify-center overflow-hidden ${previa ? "cursor-zoom-in" : ""}`}
             onClick={() => previa && setAmpliada(true)}
             title={previa ? "Clicar para ampliar" : undefined}
           >
-            {previa ? <img src={previa} alt="" className="w-full h-full object-contain" /> : <span className="text-xs text-[#A3A3AE]">Sem foto</span>}
+            {previa ? <img src={previa} alt="" className="w-full h-full object-contain" /> : <span className="text-xs text-[#A3A3A3]">Sem foto</span>}
           </div>
           <div className="flex flex-col gap-2 justify-center">
-            <button type="button" onClick={() => inputGaleria.current?.click()} className="h-9 rounded-lg border border-[#E7E6F0] px-3 text-sm">Escolher imagem…</button>
-            <button type="button" onClick={() => inputCamara.current?.click()} className="h-9 rounded-lg border border-[#E7E6F0] px-3 text-sm">Tirar foto (telemóvel)</button>
+            <button type="button" onClick={() => inputGaleria.current?.click()} className="h-9 rounded-lg border border-[#E4E4E0] px-3 text-sm">Escolher imagem…</button>
+            <button type="button" onClick={() => inputCamara.current?.click()} className="h-9 rounded-lg border border-[#E4E4E0] px-3 text-sm">Tirar foto (telemóvel)</button>
             <input ref={inputGaleria} type="file" accept="image/*" hidden onChange={(e) => setFicheiro(e.target.files?.[0] ?? null)} />
             <input ref={inputCamara} type="file" accept="image/*" capture="environment" hidden onChange={(e) => setFicheiro(e.target.files?.[0] ?? null)} />
-            <p className="text-[11px] text-[#6B6B76]">A imagem é reduzida automaticamente (poucos KB).</p>
+            <p className="text-[11px] text-[#6B6B6B]">A imagem é reduzida automaticamente (poucos KB).</p>
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3 mb-3">
-          <label className="col-span-2 text-xs text-[#6B6B76]">Nome
+          <label className="col-span-2 text-xs text-[#6B6B6B]">Nome
             <input className={campo} value={nome} onChange={(e) => setNome(e.target.value)} />
           </label>
-          <label className="text-xs text-[#6B6B76]">Subgrupo
+          <label className="text-xs text-[#6B6B6B]">Subgrupo
             <select className={campo} value={subId} onChange={(e) => setSubId(e.target.value)}>
               <option value="">—</option>
               {subgrupos.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
             </select>
           </label>
-          <label className="text-xs text-[#6B6B76]">Coleção
+          <label className="text-xs text-[#6B6B6B]">Coleção
             <input className={campo} value={colecao} onChange={(e) => setColecao(e.target.value)} />
           </label>
-          <label className="text-xs text-[#6B6B76]">Material
+          <label className="text-xs text-[#6B6B6B]">Material
             <input className={campo} value={material} onChange={(e) => setMaterial(e.target.value)} />
           </label>
-          <label className="text-xs text-[#6B6B76]">Cor
+          <label className="text-xs text-[#6B6B6B]">Cor
             <input className={campo} value={cor} onChange={(e) => setCor(e.target.value)} />
           </label>
-          <label className="text-xs text-[#6B6B76]">Unidade
+          <label className="text-xs text-[#6B6B6B]">Unidade
             <input className={campo} value={unidade} onChange={(e) => setUnidade(e.target.value)} placeholder="ex.: 1 kg, cx, un" />
           </label>
           {CATEGORIAS_COM_UNIDADE_ALT.includes(categoria.nome) && (
             <>
-              <label className="text-xs text-[#6B6B76]">Unidade alternativa
+              <label className="text-xs text-[#6B6B6B]">Unidade alternativa
                 <input className={campo} value={unidadeAlt} onChange={(e) => setUnidadeAlt(e.target.value)} placeholder="ex.: CX" />
               </label>
-              <label className="text-xs text-[#6B6B76]">Unidades base por unidade alternativa
+              <label className="text-xs text-[#6B6B6B]">Unidades base por unidade alternativa
                 <input className={campo} inputMode="decimal" value={qtdAlt} onChange={(e) => setQtdAlt(e.target.value)} placeholder="ex.: 24" />
               </label>
               {unidadeAlt.trim() && Number(qtdAlt.replace(",", ".")) > 0 && (
-                <p className="col-span-2 text-[11px] text-[#6B6B76] -mt-1">
+                <p className="col-span-2 text-[11px] text-[#6B6B6B] -mt-1">
                   1 {unidadeAlt.trim()} = {qtdAlt} {unidade.trim() || "unidades"}. Nos campos de stock podes escrever, por exemplo, «5 {unidadeAlt.trim()}» e a app converte.
                 </p>
               )}
             </>
           )}
-          <label className="text-xs text-[#6B6B76]">Preço unitário (€)
+          <label className="text-xs text-[#6B6B6B]">Preço unitário (€)
             <input className={campo} inputMode="decimal" value={preco} onChange={(e) => setPreco(e.target.value)} />
           </label>
-          <label className="col-span-2 text-xs text-[#6B6B76]">Notas
+          <label className="col-span-2 text-xs text-[#6B6B6B]">Notas
             <input className={campo} value={notas} onChange={(e) => setNotas(e.target.value)} />
           </label>
         </div>
@@ -188,7 +188,7 @@ export default function ArtigoForm({
         <p className="text-xs font-medium mb-1">Stock e stock mínimo por armazém</p>
         <div className="grid grid-cols-1 gap-2 mb-3">
           {armazens.filter((a) => a.ativo || (stockInicial[a.id] ?? 0) > 0 || (minInicial[a.id] ?? 0) > 0).map((a) => (
-            <div key={a.id} className="grid grid-cols-[1fr_90px_90px] gap-2 items-end text-xs text-[#6B6B76]">
+            <div key={a.id} className="grid grid-cols-[1fr_90px_90px] gap-2 items-end text-xs text-[#6B6B6B]">
               <span className="pb-2">{empresas.find((e) => e.id === a.empresa_id)?.nome} — {a.nome}</span>
               <label>Stock
                 <input className={campo} inputMode="decimal" value={stock[a.id] ?? "0"} onChange={(e) => setStock({ ...stock, [a.id]: e.target.value })} />
@@ -203,13 +203,13 @@ export default function ArtigoForm({
           ))}
         </div>
 
-        <label className="text-xs text-[#6B6B76] flex items-center gap-2 mb-3">
+        <label className="text-xs text-[#6B6B6B] flex items-center gap-2 mb-3">
           <input type="checkbox" checked={ativo} onChange={(e) => setAtivo(e.target.checked)} /> Artigo ativo
         </label>
 
         {erro && <p className="text-sm text-red-600 mb-2">{erro}</p>}
         <div className="flex justify-end gap-2">
-          <button onClick={onFechar} className="h-9 rounded-lg border border-[#E7E6F0] px-4 text-sm">Cancelar</button>
+          <button onClick={onFechar} className="h-9 rounded-lg border border-[#E4E4E0] px-4 text-sm">Cancelar</button>
           <button onClick={guardar} disabled={aGuardar} className="h-9 rounded-lg bg-brand-500 text-white text-sm font-medium px-4 hover:bg-brand-600 disabled:opacity-60">
             {aGuardar ? "A guardar…" : "Guardar"}
           </button>

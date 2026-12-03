@@ -16,7 +16,7 @@ type Cat = { id: number; nome: string };
 type Emp = { id: number; nome: string };
 type Evento = { id: number; data: string; empresa: string | null; fonte: string; n_pax: number | null; status: string; cliente: string };
 
-const inp = "h-9 rounded-lg border border-[#E7E6F0] bg-white px-2 text-sm";
+const inp = "h-9 rounded-lg border border-[#E4E4E0] bg-white px-2 text-sm";
 
 export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
   const router = useRouter();
@@ -280,31 +280,31 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
     return Math.max(0, i.quantidade - aprovado(i)) > disp;
   }).length;
 
-  if (!carregado) return <main className="max-w-5xl mx-auto px-4 py-8"><p className="text-sm text-[#6B6B76]">A carregar…</p></main>;
+  if (!carregado) return <main className="max-w-5xl mx-auto px-4 py-8"><p className="text-sm text-[#6B6B6B]">A carregar…</p></main>;
   if (!evento) return <main className="max-w-5xl mx-auto px-4 py-8"><p className="text-sm text-red-600">{erro}</p></main>;
 
   const thumb = (a?: Art) => (
-    <div className="w-12 h-12 rounded bg-[#F1F0F7] flex items-center justify-center overflow-hidden shrink-0">
-      {a?.thumb_path && urls[a.thumb_path] ? <img src={urls[a.thumb_path]} alt="" className="w-full h-full object-cover" /> : <span className="text-[10px] text-[#A3A3AE]">—</span>}
+    <div className="w-12 h-12 rounded bg-[#EFEFEC] flex items-center justify-center overflow-hidden shrink-0">
+      {a?.thumb_path && urls[a.thumb_path] ? <img src={urls[a.thumb_path]} alt="" className="w-full h-full object-cover" /> : <span className="text-[10px] text-[#A3A3A3]">—</span>}
     </div>
   );
 
   return (
     <main className="max-w-5xl mx-auto px-4 py-6">
-      <a href={`/pipeline/${pipelineId}/editar`} className="text-xs text-[#6B6B76] hover:underline">← Evento</a>
+      <a href={`/pipeline/${pipelineId}/editar`} className="text-xs text-[#6B6B6B] hover:underline">← Evento</a>
       <div className="flex items-start justify-between flex-wrap gap-3 mt-1 mb-1">
         <h1 className="text-xl font-medium">Lista de Material · {evento.cliente}</h1>
-        <a href={`/material?dia=${evento.data}&fonte=${encodeURIComponent(evento.fonte)}`} className="h-9 rounded-lg border border-[#E7E6F0] bg-white text-sm px-3 flex items-center hover:border-brand-400">
+        <a href={`/material?dia=${evento.data}&fonte=${encodeURIComponent(evento.fonte)}`} className="h-9 rounded-lg border border-[#E4E4E0] bg-white text-sm px-3 flex items-center hover:border-brand-400">
           Ver semana
         </a>
         {listaId && <HistoricoRegisto tabela="lista_material" registoId={listaId} />}
       </div>
-      <p className="text-sm text-[#6B6B76] mb-4">
+      <p className="text-sm text-[#6B6B6B] mb-4">
         {diaPt(evento.data)} · {evento.n_pax ?? "—"} pax · {evento.empresa ?? "sem empresa"} · stock de{" "}
         <b>{evento.fonte || "—"}</b>. Semana {diaPt(inicioSemana(evento.data).ini)} a {diaPt(inicioSemana(evento.data).fim)}.
       </p>
       {!empresaEvento && <p className="text-sm text-red-600 mb-3">Este evento não tem Empresa definida; sem ela não se consegue comparar com o stock.</p>}
-      {!podeEditar && <p className="text-xs rounded-lg bg-[#F7F7FB] px-3 py-2 mb-3">Só Operações e Direção podem alterar esta lista.</p>}
+      {!podeEditar && <p className="text-xs rounded-lg bg-[#F6F6F4] px-3 py-2 mb-3">Só Operações e Direção podem alterar esta lista.</p>}
       {erro && <p className="text-sm text-red-600 mb-3">{erro}</p>}
 
       {nFaltas > 0 && (
@@ -314,9 +314,9 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
       )}
 
       {itensPorCat.map(([cat, lista]) => (
-        <section key={cat} className="rounded-xl border border-[#E7E6F0] bg-white p-4 mb-4">
-          <h2 className="text-sm font-medium mb-2">{cat} <span className="text-xs text-[#6B6B76] font-normal">({lista.length})</span></h2>
-          <div className="divide-y divide-[#F1F0F7]">
+        <section key={cat} className="rounded-xl border border-[#E4E4E0] bg-white p-4 mb-4">
+          <h2 className="text-sm font-medium mb-2">{cat} <span className="text-xs text-[#6B6B6B] font-normal">({lista.length})</span></h2>
+          <div className="divide-y divide-[#EFEFEC]">
             {lista.map((i) => {
               const a = artPorId.get(i.artigo_id);
               const E = empresaEvento?.id;
@@ -332,19 +332,19 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
                     {thumb(a)}
                     <div className="flex-1 min-w-[12rem]">
                       <p className="text-sm font-medium">{a?.nome}</p>
-                      <p className="text-xs text-[#6B6B76]">{a?.codigo}{a?.unidade ? ` · ${a.unidade}` : ""}</p>
+                      <p className="text-xs text-[#6B6B6B]">{a?.codigo}{a?.unidade ? ` · ${a.unidade}` : ""}</p>
                       <p className="text-xs mt-1">
                         Stock {evento.fonte}: <b>{formatarQtd(st, a)}</b> · reservado outros eventos (dia): <b>{fmtQ(r.totalDia)}</b> · disponível: <b className={disp < 0 ? "text-red-600" : ""}>{formatarQtd(disp, a)}</b>
                         {r.totalSemana > 0 && <> · reservado noutros dias da semana: <b>{fmtQ(r.totalSemana)}</b></>}
                       </p>
                       {[...r.dia, ...r.sem].length > 0 && (
-                        <p className="text-[11px] text-[#6B6B76] mt-0.5">
+                        <p className="text-[11px] text-[#6B6B6B] mt-0.5">
                           {[...r.dia, ...r.sem].map((x) => `${x.cliente} ${diaPt(x.dia)}: ${fmtQ(x.qtd)}`).join(" · ")}
                         </p>
                       )}
                     </div>
                     <div className="text-right">
-                      <label className="text-[11px] text-[#6B6B76] block">Quantidade</label>
+                      <label className="text-[11px] text-[#6B6B6B] block">Quantidade</label>
                       <input
                         key={`${i.id}-${i.quantidade}`} defaultValue={i.quantidade} disabled={!podeEditar} inputMode="text" title={a?.unidade_alt ? `Podes escrever, por exemplo, «2 ${a.unidade_alt}» (1 ${a.unidade_alt} = ${a.qtd_por_alt})` : undefined}
                         onBlur={(e) => mudarQtd(i, e.target.value)} className={`${inp} w-24 text-right`}
@@ -363,7 +363,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
                     )}
                     {i.emprestimos.map((e) => (
                       <div key={e.id} className="flex items-center gap-2 text-xs">
-                        <span className={`rounded px-2 py-0.5 ${e.estado === "Aprovado" ? "bg-green-100 text-green-800" : e.estado === "Recusado" ? "bg-[#F1F0F7] text-[#6B6B76]" : "bg-yellow-100 text-yellow-800"}`}>
+                        <span className={`rounded px-2 py-0.5 ${e.estado === "Aprovado" ? "bg-green-100 text-green-800" : e.estado === "Recusado" ? "bg-[#EFEFEC] text-[#6B6B6B]" : "bg-yellow-100 text-yellow-800"}`}>
                           {e.estado}
                         </span>
                         <span>{fmtQ(e.quantidade)} de {empresas.find((x) => x.id === e.empresa_origem_id)?.nome}</span>
@@ -373,8 +373,8 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
                             <button onClick={() => decidir(e, "Recusado")} className="text-red-600 hover:underline">Recusar</button>
                           </>
                         )}
-                        {e.estado === "Pendente" && podeEditar && <button onClick={() => apagarPedido(e)} className="text-[#6B6B76] hover:underline">Cancelar pedido</button>}
-                        {e.estado === "Pendente" && !ehDirecao && <span className="text-[#6B6B76]">a aguardar aprovação da Direção</span>}
+                        {e.estado === "Pendente" && podeEditar && <button onClick={() => apagarPedido(e)} className="text-[#6B6B6B] hover:underline">Cancelar pedido</button>}
+                        {e.estado === "Pendente" && !ehDirecao && <span className="text-[#6B6B6B]">a aguardar aprovação da Direção</span>}
                       </div>
                     ))}
                     {falta > pendente(i) && podeEditar && outras.length > 0 && (
@@ -386,7 +386,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
                           </select>
                           <input className={`${inp} w-24`} inputMode="decimal" value={pedir.qtd} onChange={(e) => setPedir({ ...pedir, qtd: e.target.value })} />
                           <button onClick={pedirEmprestimo} className="h-9 rounded-lg bg-brand-500 text-white px-3 font-medium">Pedir à Direção</button>
-                          <button onClick={() => setPedir(null)} className="text-[#6B6B76] hover:underline">Cancelar</button>
+                          <button onClick={() => setPedir(null)} className="text-[#6B6B6B] hover:underline">Cancelar</button>
                         </div>
                       ) : (
                         <button onClick={() => setPedir({ itemId: i.id, origem: "", qtd: String(falta - pendente(i)) })} className="text-xs text-brand-500 hover:underline">
@@ -401,20 +401,20 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
           </div>
         </section>
       ))}
-      {itens.length === 0 && <p className="text-sm text-[#6B6B76] mb-4">A lista ainda está vazia.</p>}
+      {itens.length === 0 && <p className="text-sm text-[#6B6B6B] mb-4">A lista ainda está vazia.</p>}
 
       {podeEditar && (
-        <section className="rounded-xl border border-[#E7E6F0] bg-white p-4">
+        <section className="rounded-xl border border-[#E4E4E0] bg-white p-4">
           <h2 className="text-sm font-medium mb-2">Adicionar material</h2>
           <div className="flex flex-wrap gap-2 mb-3">
             {CATEGORIAS_MATERIAL.map((c) => (
-              <button key={c} onClick={() => setCatSel(c)} className={`h-8 rounded-lg border px-3 text-xs ${c === catSel ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"}`}>
+              <button key={c} onClick={() => setCatSel(c)} className={`h-8 rounded-lg border px-3 text-xs ${c === catSel ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E4E4E0] bg-white text-[#6B6B6B]"}`}>
                 {c}
               </button>
             ))}
           </div>
           <input className={`${inp} w-72 mb-2`} placeholder="Pesquisar artigo" value={pesquisa} onChange={(e) => setPesquisa(e.target.value)} />
-          <div className="divide-y divide-[#F1F0F7] max-h-[50vh] overflow-auto">
+          <div className="divide-y divide-[#EFEFEC] max-h-[50vh] overflow-auto">
             {candidatos.map((a) => {
               const disp = stockFonte(a.id) - reservasOutros(a.id).totalDia;
               return (
@@ -422,14 +422,14 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
                   {thumb(a)}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm">{a.nome}</p>
-                    <p className="text-xs text-[#6B6B76]">{a.codigo} · stock {evento.fonte}: {formatarQtd(stockFonte(a.id), a)} · disponível no dia: {formatarQtd(disp, a)}</p>
+                    <p className="text-xs text-[#6B6B6B]">{a.codigo} · stock {evento.fonte}: {formatarQtd(stockFonte(a.id), a)} · disponível no dia: {formatarQtd(disp, a)}</p>
                   </div>
                   <input className={`${inp} w-20 text-right`} inputMode="text" placeholder={a.unidade_alt ? `Qtd ou ex. 2 ${a.unidade_alt}` : "Qtd"} value={qtdNova[a.id] ?? ""} onChange={(e) => setQtdNova({ ...qtdNova, [a.id]: e.target.value })} />
                   <button onClick={() => adicionar(a)} className="h-9 rounded-lg bg-brand-500 text-white text-sm font-medium px-3 hover:bg-brand-600">Reservar</button>
                 </div>
               );
             })}
-            {candidatos.length === 0 && <p className="text-sm text-[#6B6B76] py-3">Sem artigos nesta categoria (ou já estão todos na lista).</p>}
+            {candidatos.length === 0 && <p className="text-sm text-[#6B6B6B] py-3">Sem artigos nesta categoria (ou já estão todos na lista).</p>}
           </div>
         </section>
       )}

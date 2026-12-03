@@ -110,10 +110,10 @@ function TabelaMensal({
   return (
     <div className="mb-8">
       <h2 className="text-lg font-medium mb-2">{titulo}</h2>
-      <div className="rounded-xl border border-[#E7E6F0] bg-white overflow-x-auto">
+      <div className="rounded-xl border border-[#E4E4E0] bg-white overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs text-[#6B6B76] border-b border-[#E7E6F0]">
+            <tr className="text-left text-xs text-[#6B6B6B] border-b border-[#E4E4E0]">
               <th className="px-3 py-3 font-medium sticky left-0 bg-white">{colunaLabel}</th>
               {MESES.map((m) => <th key={m} className="px-2 py-3 font-medium text-right">{m}</th>)}
               <th className="px-3 py-3 font-medium text-right">Total 2026</th>
@@ -121,17 +121,17 @@ function TabelaMensal({
           </thead>
           <tbody>
             {linhas.map((linha) => (
-              <tr key={linha.label} className="border-b border-[#F1F0F7] last:border-0">
+              <tr key={linha.label} className="border-b border-[#EFEFEC] last:border-0">
                 <td className="px-3 py-2.5 font-medium sticky left-0 bg-white whitespace-nowrap">{linha.label}</td>
                 {linha.valores.map((v, i) => (
-                  <td key={i} className="px-2 py-2.5 text-right text-[#6B6B76] whitespace-nowrap">{formatar(v)}</td>
+                  <td key={i} className="px-2 py-2.5 text-right text-[#6B6B6B] whitespace-nowrap">{formatar(v)}</td>
                 ))}
                 <td className="px-3 py-2.5 text-right font-medium whitespace-nowrap">{formatar(linha.total)}</td>
               </tr>
             ))}
             {linhaTotal && (
-              <tr className="bg-[#FAFAFC] font-semibold">
-                <td className="px-3 py-2.5 sticky left-0 bg-[#FAFAFC] whitespace-nowrap">{linhaTotal.label}</td>
+              <tr className="bg-[#FAFAF8] font-semibold">
+                <td className="px-3 py-2.5 sticky left-0 bg-[#FAFAF8] whitespace-nowrap">{linhaTotal.label}</td>
                 {linhaTotal.valores.map((v, i) => (
                   <td key={i} className="px-2 py-2.5 text-right whitespace-nowrap">{formatar(v)}</td>
                 ))}
@@ -141,7 +141,7 @@ function TabelaMensal({
           </tbody>
         </table>
       </div>
-      {nota && <p className="text-xs text-[#6B6B76] mt-2">{nota}</p>}
+      {nota && <p className="text-xs text-[#6B6B6B] mt-2">{nota}</p>}
     </div>
   );
 }
@@ -377,7 +377,7 @@ export default function KeyFiguresPage() {
   if (!carregado) {
     return (
       <main className="max-w-5xl mx-auto px-4 py-8">
-        <p className="text-sm text-[#6B6B76]">A carregar…</p>
+        <p className="text-sm text-[#6B6B6B]">A carregar…</p>
       </main>
     );
   }
@@ -385,14 +385,14 @@ export default function KeyFiguresPage() {
   return (
     <main className="max-w-5xl mx-auto px-4 py-8">
       <div className="mb-6">
-        <Link href="/" className="text-xs text-[#6B6B76] hover:underline">← Início</Link>
+        <Link href="/" className="text-xs text-[#6B6B6B] hover:underline">← Início</Link>
         <h1 className="text-xl font-medium mt-1">Key Figures</h1>
-        <p className="text-sm text-[#6B6B76] mt-1">2026 · calculado em tempo real a partir do Pipeline</p>
+        <p className="text-sm text-[#6B6B6B] mt-1">2026 · calculado em tempo real a partir do Pipeline</p>
       </div>
 
       {erro && <p className="text-sm text-status-perdido mb-4">{erro}</p>}
 
-      <div className="rounded-xl border border-[#E7E6F0] bg-white p-5 mb-6">
+      <div className="rounded-xl border border-[#E4E4E0] bg-white p-5 mb-6">
         <h2 className="text-sm font-medium mb-4">Propostas vs. Adjudicados por mês</h2>
         <div className="flex items-end gap-2 h-40">
           {MESES.map((m, i) => (
@@ -409,20 +409,20 @@ export default function KeyFiguresPage() {
                   title={`Adjudicados ${m}: ${formatEUR(adjudicadosPorMes[i])}`}
                 />
               </div>
-              <span className="text-[10px] text-[#6B6B76]">{m}</span>
+              <span className="text-[10px] text-[#6B6B6B]">{m}</span>
             </div>
           ))}
         </div>
-        <div className="flex items-center gap-4 mt-3 text-xs text-[#6B6B76]">
+        <div className="flex items-center gap-4 mt-3 text-xs text-[#6B6B6B]">
           <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-status-analiseBg inline-block" /> Propostas</span>
           <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-status-ganho inline-block" /> Adjudicados</span>
         </div>
       </div>
 
-      <div className="rounded-xl border border-[#E7E6F0] bg-white overflow-x-auto">
+      <div className="rounded-xl border border-[#E4E4E0] bg-white overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs text-[#6B6B76] border-b border-[#E7E6F0]">
+            <tr className="text-left text-xs text-[#6B6B6B] border-b border-[#E4E4E0]">
               <th className="px-3 py-3 font-medium sticky left-0 bg-white">Indicador</th>
               {MESES.map((m) => <th key={m} className="px-2 py-3 font-medium text-right">{m}</th>)}
               <th className="px-3 py-3 font-medium text-right">Total 2026</th>
@@ -431,10 +431,10 @@ export default function KeyFiguresPage() {
           </thead>
           <tbody>
             {linhas.map((linha) => (
-              <tr key={linha.label} className="border-b border-[#F1F0F7] last:border-0">
+              <tr key={linha.label} className="border-b border-[#EFEFEC] last:border-0">
                 <td className="px-3 py-2.5 font-medium sticky left-0 bg-white whitespace-nowrap">{linha.label}</td>
                 {linha.valores.map((v, i) => (
-                  <td key={i} className="px-2 py-2.5 text-right text-[#6B6B76] whitespace-nowrap">{formatEUR(v)}</td>
+                  <td key={i} className="px-2 py-2.5 text-right text-[#6B6B6B] whitespace-nowrap">{formatEUR(v)}</td>
                 ))}
                 <td className="px-3 py-2.5 text-right font-medium whitespace-nowrap">{formatEUR(linha.total)}</td>
                 <td className={`px-3 py-2.5 text-right whitespace-nowrap ${linha.total >= linha.ref2025Total ? "text-status-ganho" : "text-status-perdido"}`}>
@@ -446,7 +446,7 @@ export default function KeyFiguresPage() {
         </table>
       </div>
 
-      <p className="text-xs text-[#6B6B76] mt-4">
+      <p className="text-xs text-[#6B6B6B] mt-4">
         Propostas = valor de todos os eventos criados no mês, seja qual for o estado. Perdidos / Adjudicados = Propostas
         filtradas por estado. Em proposta = ainda por decidir (Boa possibilidade + Em análise). Faturado = soma do campo
         Fatura. Por faturar / comissões = Adjudicados − Faturado. Os valores de 2025 são os totais fechados do ano anterior,
@@ -457,10 +457,10 @@ export default function KeyFiguresPage() {
         <h2 className="text-lg font-medium">Faturação por espaço (Adjudicados) vs. Orçamento 2026</h2>
       </div>
 
-      <div className="rounded-xl border border-[#E7E6F0] bg-white overflow-x-auto mb-3">
+      <div className="rounded-xl border border-[#E4E4E0] bg-white overflow-x-auto mb-3">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs text-[#6B6B76] border-b border-[#E7E6F0]">
+            <tr className="text-left text-xs text-[#6B6B6B] border-b border-[#E4E4E0]">
               <th className="px-3 py-3 font-medium sticky left-0 bg-white">Espaço</th>
               {MESES.map((m) => <th key={m} className="px-2 py-3 font-medium text-right">{m}</th>)}
               <th className="px-3 py-3 font-medium text-right">Total 2026</th>
@@ -473,13 +473,13 @@ export default function KeyFiguresPage() {
               const balanco = linha.total - linha.budgetTotal;
               const destaque = linha.label === "Total VN";
               return (
-                <tr key={linha.label} className={`border-b border-[#F1F0F7] last:border-0 ${destaque ? "bg-[#FAFAFC]" : ""}`}>
-                  <td className={`px-3 py-2.5 sticky left-0 whitespace-nowrap ${destaque ? "font-semibold bg-[#FAFAFC]" : "font-medium bg-white"}`}>{linha.label}</td>
+                <tr key={linha.label} className={`border-b border-[#EFEFEC] last:border-0 ${destaque ? "bg-[#FAFAF8]" : ""}`}>
+                  <td className={`px-3 py-2.5 sticky left-0 whitespace-nowrap ${destaque ? "font-semibold bg-[#FAFAF8]" : "font-medium bg-white"}`}>{linha.label}</td>
                   {linha.valores.map((v, i) => (
-                    <td key={i} className="px-2 py-2.5 text-right text-[#6B6B76] whitespace-nowrap">{formatEUR(v)}</td>
+                    <td key={i} className="px-2 py-2.5 text-right text-[#6B6B6B] whitespace-nowrap">{formatEUR(v)}</td>
                   ))}
                   <td className="px-3 py-2.5 text-right font-medium whitespace-nowrap">{formatEUR(linha.total)}</td>
-                  <td className="px-3 py-2.5 text-right text-[#6B6B76] whitespace-nowrap">{formatEUR(linha.budgetTotal)}</td>
+                  <td className="px-3 py-2.5 text-right text-[#6B6B6B] whitespace-nowrap">{formatEUR(linha.budgetTotal)}</td>
                   <td className={`px-3 py-2.5 text-right whitespace-nowrap ${balanco >= 0 ? "text-status-ganho" : "text-status-perdido"}`}>
                     {balanco >= 0 ? "+" : ""}{formatEUR(balanco)}
                   </td>
@@ -490,36 +490,36 @@ export default function KeyFiguresPage() {
         </table>
       </div>
 
-      <p className="text-xs text-[#6B6B76] mb-8">
+      <p className="text-xs text-[#6B6B6B] mb-8">
         Outside Catering = tudo o que não é CCB, Regium ou Vandelli (Monsanto, Rive Rouge, Parceiros, Esp. Externos e
         outros). Orçamento = metas fixadas no início do ano (não vem do Pipeline). Balanço = Total 2026 − Orçamento.
       </p>
 
-      <div className="rounded-xl border border-[#E7E6F0] bg-white p-5 mb-8">
+      <div className="rounded-xl border border-[#E4E4E0] bg-white p-5 mb-8">
         <h2 className="text-sm font-medium mb-4">Faturação 2026</h2>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
           <div>
-            <p className="text-xs text-[#6B6B76]">Faturação</p>
+            <p className="text-xs text-[#6B6B6B]">Faturação</p>
             <p className="text-lg font-medium">{formatEUR(faturacao2026.faturacao)}</p>
           </div>
           <div>
-            <p className="text-xs text-[#6B6B76]"># Eventos</p>
+            <p className="text-xs text-[#6B6B6B]"># Eventos</p>
             <p className="text-lg font-medium">{faturacao2026.eventos}</p>
           </div>
           <div>
-            <p className="text-xs text-[#6B6B76]"># Pax</p>
+            <p className="text-xs text-[#6B6B6B]"># Pax</p>
             <p className="text-lg font-medium">{formatInt(faturacao2026.pax)}</p>
           </div>
           <div>
-            <p className="text-xs text-[#6B6B76]">Val. Evento</p>
+            <p className="text-xs text-[#6B6B6B]">Val. Evento</p>
             <p className="text-lg font-medium">{formatEUR(faturacao2026.eventos ? faturacao2026.faturacao / faturacao2026.eventos : 0)}</p>
           </div>
           <div>
-            <p className="text-xs text-[#6B6B76]">Val. Pax</p>
+            <p className="text-xs text-[#6B6B6B]">Val. Pax</p>
             <p className="text-lg font-medium">{formatEUR(faturacao2026.pax ? faturacao2026.faturacao / faturacao2026.pax : 0)}</p>
           </div>
         </div>
-        <p className="text-xs text-[#6B6B76] mt-3">
+        <p className="text-xs text-[#6B6B6B] mt-3">
           Faturação = soma do campo Fatura de todos os eventos de 2026 (qualquer estado), tal como na linha "Faturado".
         </p>
       </div>

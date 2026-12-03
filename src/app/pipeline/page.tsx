@@ -206,7 +206,7 @@ export default function PipelinePage() {
   if (!carregado) {
     return (
       <main className="max-w-[1600px] mx-auto px-4 py-8">
-        <p className="text-sm text-[#6B6B76]">A carregar…</p>
+        <p className="text-sm text-[#6B6B6B]">A carregar…</p>
       </main>
     );
   }
@@ -223,7 +223,7 @@ export default function PipelinePage() {
     <main className="max-w-[1600px] mx-auto px-4 py-8">
       <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
         <div>
-          <Link href="/" className="text-xs text-[#6B6B76] hover:underline">← Início</Link>
+          <Link href="/" className="text-xs text-[#6B6B6B] hover:underline">← Início</Link>
           <h1 className="text-xl font-medium mt-1">Pipeline</h1>
         </div>
         <Link href="/pipeline/novo" className="rounded-lg bg-brand-500 text-white text-sm font-medium px-4 h-9 flex items-center hover:bg-brand-600 transition-colors">
@@ -240,7 +240,7 @@ export default function PipelinePage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <select value={mes} onChange={(e) => setMes(e.target.value)} className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm">
+        <select value={mes} onChange={(e) => setMes(e.target.value)} className="h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm">
           {mesesDisponiveis.length === 0 && <option value="">Sem eventos</option>}
           <option value="ano">Ano {anoAtual} (todos os meses)</option>
           {mesesDisponiveis.map((m) => (
@@ -248,7 +248,7 @@ export default function PipelinePage() {
           ))}
         </select>
 
-        <select value={comercial} onChange={(e) => setComercial(e.target.value)} className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm">
+        <select value={comercial} onChange={(e) => setComercial(e.target.value)} className="h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm">
           {comerciais.map((c) => (
             <option key={c} value={c}>{c === "Todos" ? "Comercial: Todos" : c}</option>
           ))}
@@ -258,17 +258,17 @@ export default function PipelinePage() {
           value={cliente}
           onChange={(e) => setCliente(e.target.value)}
           placeholder="Cliente (direto ou final)"
-          className="h-9 w-56 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm"
+          className="h-9 w-56 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm"
           aria-label="Filtrar por cliente"
         />
 
-        <select value={empresa} onChange={(e) => setEmpresa(e.target.value)} className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm">
+        <select value={empresa} onChange={(e) => setEmpresa(e.target.value)} className="h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm">
           {empresas.map((c) => (
             <option key={c} value={c}>{c === "Todas" ? "Empresa: Todas" : c}</option>
           ))}
         </select>
 
-        <select value={catEspaco} onChange={(e) => setCatEspaco(e.target.value)} className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm">
+        <select value={catEspaco} onChange={(e) => setCatEspaco(e.target.value)} className="h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm">
           {catsEspaco.map((c) => (
             <option key={c} value={c}>{c === "Todas" ? "Cat Espaço: Todas" : c}</option>
           ))}
@@ -280,7 +280,7 @@ export default function PipelinePage() {
               key={s}
               onClick={() => toggleStatus(s)}
               className={`h-9 rounded-lg border px-3 text-xs font-medium transition-colors ${
-                statusAtivos.includes(s) ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E7E6F0] bg-white text-[#6B6B76]"
+                statusAtivos.includes(s) ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E4E4E0] bg-white text-[#6B6B6B]"
               }`}
             >
               {s}
@@ -290,10 +290,10 @@ export default function PipelinePage() {
 
       </div>
 
-      <div className="rounded-xl border border-[#E7E6F0] bg-white overflow-x-auto">
+      <div className="rounded-xl border border-[#E4E4E0] bg-white overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="text-left text-xs text-[#6B6B76] border-b border-[#E7E6F0]">
+            <tr className="text-left text-xs text-[#6B6B6B] border-b border-[#E4E4E0]">
               <th className="px-4 py-3 font-medium">N Evento</th>
               <th className="px-4 py-3 font-medium">Status</th>
               <th className="px-4 py-3 font-medium">Data</th>
@@ -322,28 +322,28 @@ export default function PipelinePage() {
                   router.push(caminho);
                 }}
                 style={COR_EMPRESA[e.empresa] ? { backgroundColor: COR_EMPRESA[e.empresa] } : undefined}
-                className="border-b border-[#F1F0F7] last:border-0 cursor-pointer hover:brightness-95 transition"
+                className="border-b border-[#EFEFEC] last:border-0 cursor-pointer hover:brightness-95 transition"
               >
-                <td className="px-4 py-3 text-[#6B6B76]">{e.n_evento ?? "—"}</td>
+                <td className="px-4 py-3 text-[#6B6B6B]">{e.n_evento ?? "—"}</td>
                 <td className="px-4 py-3"><StatusBadge status={e.status} /></td>
-                <td className="px-4 py-3 text-[#6B6B76]">{new Date(e.data).toLocaleDateString("pt-PT")}</td>
+                <td className="px-4 py-3 text-[#6B6B6B]">{new Date(e.data).toLocaleDateString("pt-PT")}</td>
                 <td className="px-4 py-3">{e.cliente_direto}</td>
-                <td className="px-4 py-3 text-[#6B6B76]">{e.cliente_final}</td>
-                <td className="px-4 py-3 text-[#6B6B76]">{e.empresa}</td>
-                <td className="px-4 py-3 text-[#6B6B76]">{e.segmento}</td>
-                <td className="px-4 py-3 text-[#6B6B76]">{e.cat_espaco}</td>
-                <td className="px-4 py-3 text-[#6B6B76]">{e.espaco}</td>
-                <td className="px-4 py-3 text-[#6B6B76]">{e.tipo_servico}</td>
-                <td className="px-4 py-3 text-[#6B6B76]">{e.comercial}</td>
-                <td className="px-4 py-3 text-[#6B6B76]">{e.operacao}</td>
-                <td className="px-4 py-3 text-[#6B6B76]">{e.n_pax}</td>
+                <td className="px-4 py-3 text-[#6B6B6B]">{e.cliente_final}</td>
+                <td className="px-4 py-3 text-[#6B6B6B]">{e.empresa}</td>
+                <td className="px-4 py-3 text-[#6B6B6B]">{e.segmento}</td>
+                <td className="px-4 py-3 text-[#6B6B6B]">{e.cat_espaco}</td>
+                <td className="px-4 py-3 text-[#6B6B6B]">{e.espaco}</td>
+                <td className="px-4 py-3 text-[#6B6B6B]">{e.tipo_servico}</td>
+                <td className="px-4 py-3 text-[#6B6B6B]">{e.comercial}</td>
+                <td className="px-4 py-3 text-[#6B6B6B]">{e.operacao}</td>
+                <td className="px-4 py-3 text-[#6B6B6B]">{e.n_pax}</td>
                 <td className="px-4 py-3 font-medium">{formatEUR(e.proveito)}</td>
-                <td className="px-4 py-3 text-[#6B6B76]">{formatEUR(e.fb)}</td>
+                <td className="px-4 py-3 text-[#6B6B6B]">{formatEUR(e.fb)}</td>
               </tr>
             ))}
             {eventosFiltrados.length === 0 && (
               <tr>
-                <td colSpan={14} className="px-4 py-8 text-center text-[#6B6B76]">
+                <td colSpan={14} className="px-4 py-8 text-center text-[#6B6B6B]">
                   Sem eventos para os filtros escolhidos.
                 </td>
               </tr>

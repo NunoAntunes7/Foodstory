@@ -42,25 +42,25 @@ export default function LoginPage() {
 
   return (
     <main className="min-h-screen flex items-center justify-center px-4">
-      <form onSubmit={handleSubmit} className="w-full max-w-sm rounded-xl bg-white border border-[#E7E6F0] p-6">
+      <form onSubmit={handleSubmit} className="w-full max-w-sm rounded-xl bg-white border border-[#E4E4E0] p-6">
         <h1 className="text-lg font-medium mb-1">FoodStory Portal</h1>
-        <p className="text-sm text-[#6B6B76] mb-6">Inicia sessão para continuar</p>
+        <p className="text-sm text-[#6B6B6B] mb-6">Inicia sessão para continuar</p>
 
-        <label className="block text-xs text-[#6B6B76] mb-1">Email</label>
+        <label className="block text-xs text-[#6B6B6B] mb-1">Email</label>
         <input
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="w-full h-10 rounded-lg border border-[#E7E6F0] px-3 text-sm mb-4"
+          className="w-full h-10 rounded-lg border border-[#E4E4E0] px-3 text-sm mb-4"
           placeholder="nome@foodstory.pt"
         />
 
-        <label className="block text-xs text-[#6B6B76] mb-1">Password</label>
+        <label className="block text-xs text-[#6B6B6B] mb-1">Password</label>
         <input
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="w-full h-10 rounded-lg border border-[#E7E6F0] px-3 text-sm mb-2"
+          className="w-full h-10 rounded-lg border border-[#E4E4E0] px-3 text-sm mb-2"
           placeholder="••••••••"
         />
 

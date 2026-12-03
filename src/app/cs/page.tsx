@@ -37,10 +37,10 @@ const COR_ESTADO: Record<string, string> = {
   "Em preparação": "bg-blue-100 text-blue-800",
   "Aguarda confirmação": "bg-orange-100 text-orange-800",
   "Concluída": "bg-green-100 text-green-800",
-  [SEM_CS]: "bg-[#F1F0F7] text-[#6B6B76]",
+  [SEM_CS]: "bg-[#EFEFEC] text-[#6B6B6B]",
 };
 const COR_EMPRESA: Record<string, string> = { Vandelli: "#E2EFDA", Regium: "#FFE699" };
-const sel = "h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm";
+const sel = "h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm";
 
 function norm(s: string) {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -255,9 +255,9 @@ export default function CsListaPage() {
     <>
       <main className="max-w-[1600px] mx-auto px-4 py-8 print:hidden">
         <div className="mb-6">
-          <Link href="/" className="text-xs text-[#6B6B76] hover:underline">← Início</Link>
+          <Link href="/" className="text-xs text-[#6B6B6B] hover:underline">← Início</Link>
           <h1 className="text-xl font-medium mt-1">Comunicações de Serviço</h1>
-          <p className="text-sm text-[#6B6B76]">
+          <p className="text-sm text-[#6B6B6B]">
             Por data do evento. {nSem > 0 && `${nSem} evento(s) Ganho ainda sem CS neste período.`}
           </p>
         </div>
@@ -283,10 +283,10 @@ export default function CsListaPage() {
 
         {erro && <p className="text-sm text-red-600 mb-3">{erro}</p>}
 
-        <div className="rounded-xl border border-[#E7E6F0] bg-white overflow-x-auto">
+        <div className="rounded-xl border border-[#E4E4E0] bg-white overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-left text-xs text-[#6B6B76] border-b border-[#E7E6F0]">
+              <tr className="text-left text-xs text-[#6B6B6B] border-b border-[#E4E4E0]">
                 <th className="px-4 py-3 font-medium">Data</th>
                 <th className="px-4 py-3 font-medium">CS</th>
                 <th className="px-4 py-3 font-medium">Estado CS</th>
@@ -305,7 +305,7 @@ export default function CsListaPage() {
             </thead>
             <tbody>
               {!carregado && (
-                <tr><td colSpan={14} className="px-4 py-8 text-center text-[#6B6B76]">A carregar…</td></tr>
+                <tr><td colSpan={14} className="px-4 py-8 text-center text-[#6B6B6B]">A carregar…</td></tr>
               )}
               {carregado && visiveis.map((l) => (
                 <tr
@@ -313,30 +313,30 @@ export default function CsListaPage() {
                   title="Ctrl+clique abre num novo separador"
                   onClick={(ev) => abrir(l, ev)}
                   style={COR_EMPRESA[l.empresa] ? { backgroundColor: COR_EMPRESA[l.empresa] } : undefined}
-                  className="border-b border-[#F1F0F7] last:border-0 cursor-pointer hover:brightness-95 transition"
+                  className="border-b border-[#EFEFEC] last:border-0 cursor-pointer hover:brightness-95 transition"
                 >
                   <td className="px-4 py-3 whitespace-nowrap">{l.data.split("-").reverse().join("/")}</td>
-                  <td className="px-4 py-3 text-[#6B6B76] whitespace-nowrap">{l.numero || "—"}</td>
+                  <td className="px-4 py-3 text-[#6B6B6B] whitespace-nowrap">{l.numero || "—"}</td>
                   <td className="px-4 py-3">
                     <span className={`rounded-full px-2 py-1 text-xs font-medium whitespace-nowrap ${COR_ESTADO[l.estado] ?? ""}`}>{l.estado}</span>
                   </td>
-                  <td className="px-4 py-3 text-[#6B6B76] whitespace-nowrap">
+                  <td className="px-4 py-3 text-[#6B6B6B] whitespace-nowrap">
                     {l.versao ? (
                       <>
-                        <span className="font-medium text-[#17171F]">V{l.versao}</span>
+                        <span className="font-medium text-[#1A1A1A]">V{l.versao}</span>
                         <span className="block text-xs">{l.atualizadoEm ? quando(l.atualizadoEm) : ""} · {l.atualizadoPor}</span>
                       </>
                     ) : "—"}
                   </td>
                   <td className="px-4 py-3">{l.cliente_direto}</td>
-                  <td className="px-4 py-3 text-[#6B6B76]">{l.cliente_final}</td>
-                  <td className="px-4 py-3 text-[#6B6B76]">{l.empresa}</td>
-                  <td className="px-4 py-3 text-[#6B6B76]">{l.segmento}</td>
-                  <td className="px-4 py-3 text-[#6B6B76]">{l.cat_espaco}</td>
-                  <td className="px-4 py-3 text-[#6B6B76]">{l.espaco}</td>
-                  <td className="px-4 py-3 text-[#6B6B76]">{l.tipo_servico}</td>
-                  <td className="px-4 py-3 text-[#6B6B76]">{l.n_pax}</td>
-                  <td className="px-4 py-3 text-[#6B6B76]">{l.comerciais}</td>
+                  <td className="px-4 py-3 text-[#6B6B6B]">{l.cliente_final}</td>
+                  <td className="px-4 py-3 text-[#6B6B6B]">{l.empresa}</td>
+                  <td className="px-4 py-3 text-[#6B6B6B]">{l.segmento}</td>
+                  <td className="px-4 py-3 text-[#6B6B6B]">{l.cat_espaco}</td>
+                  <td className="px-4 py-3 text-[#6B6B6B]">{l.espaco}</td>
+                  <td className="px-4 py-3 text-[#6B6B6B]">{l.tipo_servico}</td>
+                  <td className="px-4 py-3 text-[#6B6B6B]">{l.n_pax}</td>
+                  <td className="px-4 py-3 text-[#6B6B6B]">{l.comerciais}</td>
                   <td className="px-4 py-3 whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
                     {l.csId ? (
                       <button onClick={() => imprimir(l)} className="text-xs text-brand-500 hover:underline">Imprimir / PDF</button>
@@ -347,7 +347,7 @@ export default function CsListaPage() {
                 </tr>
               ))}
               {carregado && visiveis.length === 0 && (
-                <tr><td colSpan={14} className="px-4 py-8 text-center text-[#6B6B76]">Sem CS para os filtros escolhidos.</td></tr>
+                <tr><td colSpan={14} className="px-4 py-8 text-center text-[#6B6B6B]">Sem CS para os filtros escolhidos.</td></tr>
               )}
             </tbody>
           </table>

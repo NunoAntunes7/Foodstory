@@ -3,12 +3,12 @@
 @tailwind utilities;
 
 :root {
-  --page-bg: #F7F7FB;
+  --page-bg: #F6F6F4;
 }
 
 body {
   background: var(--page-bg);
-  color: #17171F;
+  color: #1A1A1A;
 }
 
 /* Impressão da Comunicação de Serviço (PDF).

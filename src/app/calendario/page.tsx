@@ -34,7 +34,7 @@ const COR_STATUS: Record<Status, string> = {
   "Boa possibilidade": "bg-orange-100 text-orange-800",
   "Em análise": "bg-blue-100 text-blue-800"
 };
-const COR_TAREFA = "bg-[#EDEDF4] text-[#4A4A55]";
+const COR_TAREFA = "bg-[#EDEDF4] text-[#4A4A4A]";
 const GRUPOS = ["Operações", "Comercial", "Financeira", "Direção"];
 const STATUS_EVENTO: Status[] = ["Ganho", "Boa possibilidade", "Em análise"];
 
@@ -287,19 +287,19 @@ export default function CalendarioPage() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
           <h1 className="text-2xl font-medium">Calendário</h1>
-          <p className="text-sm text-[#6B6B76]">Eventos e tarefas por dia.</p>
+          <p className="text-sm text-[#6B6B6B]">Eventos e tarefas por dia.</p>
         </div>
         <div className="flex items-center gap-2">
-          <button onClick={() => mudarMes(-1)} className="h-9 w-9 rounded-lg border border-[#E7E6F0] bg-white hover:border-brand-400" aria-label="Mês anterior">
+          <button onClick={() => mudarMes(-1)} className="h-9 w-9 rounded-lg border border-[#E4E4E0] bg-white hover:border-brand-400" aria-label="Mês anterior">
             ←
           </button>
           <div className="w-40 text-center font-medium">
             {MESES[mes]} {ano}
           </div>
-          <button onClick={() => mudarMes(1)} className="h-9 w-9 rounded-lg border border-[#E7E6F0] bg-white hover:border-brand-400" aria-label="Mês seguinte">
+          <button onClick={() => mudarMes(1)} className="h-9 w-9 rounded-lg border border-[#E4E4E0] bg-white hover:border-brand-400" aria-label="Mês seguinte">
             →
           </button>
-          <button onClick={irParaHoje} className="h-9 px-3 rounded-lg border border-[#E7E6F0] bg-white text-sm hover:border-brand-400">
+          <button onClick={irParaHoje} className="h-9 px-3 rounded-lg border border-[#E4E4E0] bg-white text-sm hover:border-brand-400">
             Hoje
           </button>
         </div>
@@ -308,7 +308,7 @@ export default function CalendarioPage() {
       <div className="flex flex-wrap items-center gap-2 mb-4 text-sm">
         <button
           onClick={() => setMostrarEventos((v) => !v)}
-          className={`h-8 px-3 rounded-full border ${mostrarEventos ? "bg-white border-brand-400" : "bg-transparent border-[#E7E6F0] text-[#A3A3AE]"}`}
+          className={`h-8 px-3 rounded-full border ${mostrarEventos ? "bg-white border-brand-400" : "bg-transparent border-[#E4E4E0] text-[#A3A3A3]"}`}
         >
           ● Eventos
         </button>
@@ -317,21 +317,21 @@ export default function CalendarioPage() {
             key={s}
             onClick={() => alternarStatus(s)}
             disabled={!mostrarEventos}
-            className={`h-8 px-3 rounded-full ${statusAtivos.includes(s) && mostrarEventos ? COR_STATUS[s] : "bg-transparent border border-[#E7E6F0] text-[#A3A3AE]"}`}
+            className={`h-8 px-3 rounded-full ${statusAtivos.includes(s) && mostrarEventos ? COR_STATUS[s] : "bg-transparent border border-[#E4E4E0] text-[#A3A3A3]"}`}
           >
             {s}
           </button>
         ))}
         <button
           onClick={() => setMostrarTarefas((v) => !v)}
-          className={`h-8 px-3 rounded-full border ${mostrarTarefas ? "bg-white border-brand-400" : "bg-transparent border-[#E7E6F0] text-[#A3A3AE]"}`}
+          className={`h-8 px-3 rounded-full border ${mostrarTarefas ? "bg-white border-brand-400" : "bg-transparent border-[#E4E4E0] text-[#A3A3A3]"}`}
         >
           ○ Tarefas
         </button>
-        <span className="h-8 px-3 rounded-full border border-dashed border-[#E7E6F0] text-[#A3A3AE] flex items-center" title="Por definir">
+        <span className="h-8 px-3 rounded-full border border-dashed border-[#E4E4E0] text-[#A3A3A3] flex items-center" title="Por definir">
           ◇ Provas de menu · em breve
         </span>
-        <span className="h-8 px-3 rounded-full border border-dashed border-[#E7E6F0] text-[#A3A3AE] flex items-center" title="Por definir">
+        <span className="h-8 px-3 rounded-full border border-dashed border-[#E4E4E0] text-[#A3A3A3] flex items-center" title="Por definir">
           ▨ Propostas · em breve
         </span>
         <select
@@ -340,7 +340,7 @@ export default function CalendarioPage() {
             setGrupo(e.target.value);
             setPessoa("Todos");
           }}
-          className="h-8 rounded-lg border border-[#E7E6F0] bg-white px-2 ml-auto"
+          className="h-8 rounded-lg border border-[#E4E4E0] bg-white px-2 ml-auto"
           aria-label="Grupo"
         >
           <option value="Todos">Todos os grupos</option>
@@ -352,7 +352,7 @@ export default function CalendarioPage() {
         <select
           value={pessoa}
           onChange={(e) => setPessoa(e.target.value)}
-          className="h-8 rounded-lg border border-[#E7E6F0] bg-white px-2"
+          className="h-8 rounded-lg border border-[#E4E4E0] bg-white px-2"
           aria-label="Pessoa"
         >
           {pessoasDisponiveis.map((p) => (
@@ -388,36 +388,36 @@ export default function CalendarioPage() {
       )}
 
       <div className="mb-4">
-        <p className="text-xs text-[#6B6B76] mb-2">Resumo de {MESES[mes]} {ano}</p>
+        <p className="text-xs text-[#6B6B6B] mb-2">Resumo de {MESES[mes]} {ano}</p>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div className="rounded-xl bg-white border border-[#E7E6F0] p-3">
-            <p className="text-xs text-[#6B6B76]">Eventos</p>
+          <div className="rounded-xl bg-white border border-[#E4E4E0] p-3">
+            <p className="text-xs text-[#6B6B6B]">Eventos</p>
             <p className="text-xl font-medium">{nEventos}</p>
           </div>
-          <div className="rounded-xl bg-white border border-[#E7E6F0] p-3">
-            <p className="text-xs text-[#6B6B76]">Pessoas (N Pax)</p>
+          <div className="rounded-xl bg-white border border-[#E4E4E0] p-3">
+            <p className="text-xs text-[#6B6B6B]">Pessoas (N Pax)</p>
             <p className="text-xl font-medium">{nPessoas.toLocaleString("pt-PT")}</p>
           </div>
-          <div className="rounded-xl border border-dashed border-[#E7E6F0] p-3" title="Por definir">
-            <p className="text-xs text-[#A3A3AE]">Clientes</p>
-            <p className="text-sm text-[#A3A3AE] mt-1">em breve</p>
+          <div className="rounded-xl border border-dashed border-[#E4E4E0] p-3" title="Por definir">
+            <p className="text-xs text-[#A3A3A3]">Clientes</p>
+            <p className="text-sm text-[#A3A3A3] mt-1">em breve</p>
           </div>
-          <div className="rounded-xl border border-dashed border-[#E7E6F0] p-3" title="Por definir">
-            <p className="text-xs text-[#A3A3AE]">Crianças</p>
-            <p className="text-sm text-[#A3A3AE] mt-1">em breve</p>
+          <div className="rounded-xl border border-dashed border-[#E4E4E0] p-3" title="Por definir">
+            <p className="text-xs text-[#A3A3A3]">Crianças</p>
+            <p className="text-sm text-[#A3A3A3] mt-1">em breve</p>
           </div>
-          <div className="rounded-xl bg-white border border-[#E7E6F0] p-3">
-            <p className="text-xs text-[#6B6B76]">Tarefas pendentes</p>
+          <div className="rounded-xl bg-white border border-[#E4E4E0] p-3">
+            <p className="text-xs text-[#6B6B6B]">Tarefas pendentes</p>
             <p className="text-xl font-medium">{nTarefas}</p>
           </div>
         </div>
       </div>
 
       <div className="grid lg:grid-cols-[1fr_300px] gap-4">
-        <div className="rounded-xl bg-white border border-[#E7E6F0] overflow-hidden">
-          <div className="grid grid-cols-7 border-b border-[#E7E6F0] bg-[#FAFAFC]">
+        <div className="rounded-xl bg-white border border-[#E4E4E0] overflow-hidden">
+          <div className="grid grid-cols-7 border-b border-[#E4E4E0] bg-[#FAFAF8]">
             {DIAS_SEMANA.map((d) => (
-              <div key={d} className="px-2 py-2 text-xs text-[#6B6B76] uppercase">
+              <div key={d} className="px-2 py-2 text-xs text-[#6B6B6B] uppercase">
                 {d}
               </div>
             ))}
@@ -432,13 +432,13 @@ export default function CalendarioPage() {
                 <button
                   key={k}
                   onClick={() => setDiaSel(k)}
-                  className={`min-h-[92px] border-b border-r border-[#F1F0F7] p-1.5 text-left align-top transition-colors hover:bg-[#FAFAFC] ${
+                  className={`min-h-[92px] border-b border-r border-[#EFEFEC] p-1.5 text-left align-top transition-colors hover:bg-[#FAFAF8] ${
                     selecionado ? "bg-brand-50" : ""
                   } ${foraDoMes ? "opacity-50" : ""}`}
                 >
                   <span
                     className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs ${
-                      k === hojeChave ? "bg-brand-500 text-white" : "text-[#4A4A55]"
+                      k === hojeChave ? "bg-brand-500 text-white" : "text-[#4A4A4A]"
                     }`}
                   >
                     {d.getDate()}
@@ -452,7 +452,7 @@ export default function CalendarioPage() {
                         {simbolo(i)} {i.titulo}
                       </div>
                     ))}
-                    {doDia.length > 3 && <div className="text-[11px] text-[#6B6B76] px-1">+{doDia.length - 3}</div>}
+                    {doDia.length > 3 && <div className="text-[11px] text-[#6B6B6B] px-1">+{doDia.length - 3}</div>}
                   </div>
                 </button>
               );
@@ -460,12 +460,12 @@ export default function CalendarioPage() {
           </div>
         </div>
 
-        <aside className="rounded-xl bg-white border border-[#E7E6F0] p-4 h-fit">
+        <aside className="rounded-xl bg-white border border-[#E4E4E0] p-4 h-fit">
           <p className="text-sm font-medium mb-3">
             {new Date(`${diaSel}T12:00:00`).toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" })}
           </p>
           {itensDia.length === 0 ? (
-            <p className="text-sm text-[#6B6B76]">Sem registos neste dia.</p>
+            <p className="text-sm text-[#6B6B6B]">Sem registos neste dia.</p>
           ) : (
             <ul className="space-y-2">
               {itensDia.map((i) => (
