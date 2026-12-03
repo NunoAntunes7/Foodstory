@@ -86,7 +86,20 @@ export default function AuditoriaPage() {
   }, [router]);
 
   useEffect(() => {
-    if (direcao) carregar();
+    if (!direcao) return;
+    carregar();
+    // O separador fica aberto enquanto se trabalha noutros: atualiza sozinho.
+    const intervalo = setInterval(carregar, 20000);
+    const aoVoltar = () => {
+      if (document.visibilityState === "visible") carregar();
+    };
+    document.addEventListener("visibilitychange", aoVoltar);
+    window.addEventListener("focus", aoVoltar);
+    return () => {
+      clearInterval(intervalo);
+      document.removeEventListener("visibilitychange", aoVoltar);
+      window.removeEventListener("focus", aoVoltar);
+    };
   }, [direcao, carregar]);
 
   function filtrar(fn: () => void) {
@@ -128,6 +141,7 @@ export default function AuditoriaPage() {
         <input className={`${sel} w-28`} placeholder="Nº registo" value={fRegisto} onChange={(e) => filtrar(() => setFRegisto(e.target.value))} />
         <label className="text-xs text-[#6B6B76] flex items-center gap-1">De <input type="date" className={sel} value={fDe} onChange={(e) => filtrar(() => setFDe(e.target.value))} /></label>
         <label className="text-xs text-[#6B6B76] flex items-center gap-1">Até <input type="date" className={sel} value={fAte} onChange={(e) => filtrar(() => setFAte(e.target.value))} /></label>
+        <button onClick={carregar} className="h-9 rounded-lg border border-[#E7E6F0] bg-white px-3 text-sm hover:border-brand-400">Atualizar</button>
         <span className="text-xs text-[#6B6B76] ml-auto self-center">{total} registos</span>
       </div>
 
