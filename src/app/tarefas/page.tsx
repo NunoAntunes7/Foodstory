@@ -1,5 +1,6 @@
 "use client";
 
+import { filtroDepartamentos, gruposDe } from "@/lib/grupos";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,7 +19,7 @@ export default function TarefasPage() {
   const [erro, setErro] = useState("");
   const [meuId, setMeuId] = useState<number | null>(null);
   const [ehDirecao, setEhDirecao] = useState(false);
-  const [meuGrupo, setMeuGrupo] = useState<string | null>(null);
+  const [meusGrupos, setMeusGrupos] = useState<string[]>([]);
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
   const [utilizadores, setUtilizadores] = useState<{ id: number; nome: string }[]>([]);
   const [aba, setAba] = useState<Aba>("recebidas");
@@ -30,14 +31,14 @@ export default function TarefasPage() {
   const [fPessoa, setFPessoa] = useState("Todas");
 
   const carregar = useCallback(
-    async (todas: boolean, id: number, grupo: string | null) => {
+    async (todas: boolean, id: number, grupos: string[]) => {
       if (!supabase) return;
       const lista: any[] = [];
       for (let pagina = 0; ; pagina++) {
         let q = supabase.from("tarefas").select(SELECT_TAREFA).order("criado_em", { ascending: false });
         if (!todas) {
           // as minhas, as que criei, e as atribuídas ao meu departamento que ainda ninguém assumiu
-          const dep = grupo ? `,and(responsavel_id.is.null,departamento.eq.${grupo})` : "";
+          const dep = filtroDepartamentos(grupos);
           q = q.or(`responsavel_id.eq.${id},criado_por.eq.${id}${dep}`);
         }
         const { data, error } = await q.range(pagina * 1000, pagina * 1000 + 999);
@@ -77,15 +78,15 @@ export default function TarefasPage() {
       }
       setMeuId((eu as any).id);
       // O grupo só existe depois de correr grupos_utilizadores.sql; sem ele ninguém é Direção.
-      const { data: g } = await supabase.from("utilizadores").select("grupo").eq("id", (eu as any).id).maybeSingle();
-      const direcao = (g as any)?.grupo === "Direção";
+      const { data: g } = await supabase.from("utilizadores").select("grupos, grupo").eq("id", (eu as any).id).maybeSingle();
+      const grupos = gruposDe(g as any);
+      const direcao = grupos.includes("Direção");
       setEhDirecao(direcao);
-      const grupo: string | null = (g as any)?.grupo ?? null;
-      setMeuGrupo(grupo);
+      setMeusGrupos(grupos);
 
       const { data: utils } = await supabase.from("utilizadores").select("id, nome").eq("estado_conta", "Ativo").order("nome");
       setUtilizadores(utils ?? []);
-      await carregar(direcao, (eu as any).id, grupo);
+      await carregar(direcao, (eu as any).id, grupos);
       setCarregado(true);
     }
     iniciar();
@@ -93,8 +94,8 @@ export default function TarefasPage() {
 
   // Recebida = atribuída a mim, ou ao meu departamento e ainda por assumir.
   const recebida = useCallback(
-    (t: Tarefa) => t.responsavel_id === meuId || (t.responsavel_id === null && !!meuGrupo && t.departamento === meuGrupo),
-    [meuId, meuGrupo]
+    (t: Tarefa) => t.responsavel_id === meuId || (t.responsavel_id === null && !!t.departamento && meusGrupos.includes(t.departamento)),
+    [meuId, meusGrupos]
   );
 
   const baseAba = useMemo(() => {
@@ -164,7 +165,7 @@ export default function TarefasPage() {
             meuId={meuId}
             onCriada={() => {
               setACriar(false);
-              carregar(ehDirecao, meuId, meuGrupo);
+              carregar(ehDirecao, meuId, meusGrupos);
             }}
             onCancelar={() => setACriar(false)}
           />
