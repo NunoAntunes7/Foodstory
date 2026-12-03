@@ -8,7 +8,7 @@ import { CATEGORIAS_MATERIAL, diaPt, fmtQ, inicioSemana } from "@/lib/material";
 import { gruposDe } from "@/lib/grupos";
 
 type Art = { id: number; codigo: string; nome: string; categoria_id: number; subgrupo_id: number | null; thumb_path: string | null; unidade: string | null; ativo: boolean };
-type Ev = { id: number; data: string; status: string; cliente: string; pax: number | null; listaId: number | null };
+type Ev = { id: number; data: string; status: string; cliente: string; pax: number | null; tipo: string | null; local: string | null; listaId: number | null };
 type Emprestimo = { quantidade: number; estado: string; empresa_origem_id: number };
 type Cel = { itemId: number; qtd: number; recebido: number }; // recebido = aprovado de outras empresas
 
@@ -97,7 +97,7 @@ export default function MaterialSemanaPage() {
       // Eventos da empresa na semana.
       let q = supabase
         .from("pipeline")
-        .select("id, data, status, n_pax, cliente_final:clientes!pipeline_cliente_final_id_fkey(nome)")
+        .select("id, data, status, n_pax, tipo_servico, espaco, cliente_final:clientes!pipeline_cliente_final_id_fkey(nome)")
         .eq("empresa", empresa).gte("data", ini).lte("data", fim).order("data");
       if (!incluirNaoGanhos) q = q.eq("status", "Ganho");
       const { data: evs, error: ee } = await q;
@@ -123,7 +123,7 @@ export default function MaterialSemanaPage() {
       setCelulas(cel);
       setEventos(
         (evs ?? []).map((x: any) => ({
-          id: x.id, data: String(x.data).slice(0, 10), status: x.status, pax: x.n_pax, cliente: x.cliente_final?.nome ?? "Evento",
+          id: x.id, data: String(x.data).slice(0, 10), status: x.status, pax: x.n_pax, tipo: x.tipo_servico ?? null, local: x.espaco ?? null, cliente: x.cliente_final?.nome ?? "Evento",
           listaId: listaPorEvento.get(x.id) ?? null,
         }))
       );
@@ -295,17 +295,19 @@ export default function MaterialSemanaPage() {
         <table className="text-sm border-separate border-spacing-0">
           <thead>
             <tr>
-              <th className="sticky top-0 left-0 z-30 bg-[#FAFAFD] text-left text-xs text-[#6B6B76] p-2 min-w-[280px] border-b border-[#E7E6F0]">Descrição</th>
+              <th className="sticky top-0 left-0 z-40 bg-[#FAFAFD] text-left text-xs text-[#6B6B76] p-2 w-[280px] min-w-[280px] max-w-[280px] border-b border-[#E7E6F0]">Descrição</th>
+              <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[90px] min-w-[90px] border-b border-l border-[#E7E6F0] text-right" style={{ left: 280 }}>Total semana</th>
+              <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[90px] min-w-[90px] border-b border-[#E7E6F0] text-right" style={{ left: 370 }}>Stock {empresa}</th>
+              <th className="sticky top-0 z-40 bg-[#FAFAFD] text-xs p-2 w-[90px] min-w-[90px] border-b border-r-2 border-[#C9C8D6] text-right" style={{ left: 460 }} title="Stock menos o pior dia da semana">Livre</th>
               {eventos.map((ev) => (
-                <th key={ev.id} className="sticky top-0 z-20 bg-[#FAFAFD] text-xs p-2 min-w-[110px] max-w-[140px] border-b border-l border-[#E7E6F0] align-top">
+                <th key={ev.id} className="sticky top-0 z-20 bg-[#FAFAFD] text-xs p-2 min-w-[130px] max-w-[160px] border-b border-l border-[#E7E6F0] align-top text-left">
                   <a href={`/pipeline/${ev.id}/material`} className="text-brand-500 hover:underline block truncate" title={`${ev.cliente} — abrir a lista do evento`}>{ev.cliente}</a>
-                  <span className="text-[#6B6B76] font-normal">{DIAS[(new Date(`${ev.data}T12:00:00`).getDay() + 6) % 7]} {diaPt(ev.data).slice(0, 5)} · {ev.pax ?? "—"} pax</span>
+                  <span className="block text-[#6B6B76] font-normal">{DIAS[(new Date(`${ev.data}T12:00:00`).getDay() + 6) % 7]} {diaPt(ev.data).slice(0, 5)} · {ev.pax ?? "—"} pax</span>
+                  {ev.tipo && <span className="block font-medium truncate" title={ev.tipo}>{ev.tipo}</span>}
+                  {ev.local && <span className="block text-[#6B6B76] font-normal truncate" title={ev.local}>{ev.local}</span>}
                   {ev.status !== "Ganho" && <span className="block text-[10px] text-yellow-700">{ev.status}</span>}
                 </th>
               ))}
-              <th className="sticky top-0 z-20 bg-[#FAFAFD] text-xs p-2 border-b border-l border-[#E7E6F0] text-right">Total semana</th>
-              <th className="sticky top-0 z-20 bg-[#FAFAFD] text-xs p-2 border-b border-[#E7E6F0] text-right">Stock {empresa}</th>
-              <th className="sticky top-0 z-20 bg-[#FAFAFD] text-xs p-2 border-b border-[#E7E6F0] text-right" title="Stock menos o pior dia da semana">Livre</th>
             </tr>
           </thead>
           <tbody>
@@ -313,7 +315,7 @@ export default function MaterialSemanaPage() {
               const c = calc(a);
               return (
                 <tr key={a.id}>
-                  <td className="sticky left-0 z-10 bg-white p-1.5 border-b border-[#F1F0F7]">
+                  <td className="sticky left-0 z-10 bg-white p-1.5 w-[280px] min-w-[280px] max-w-[280px] border-b border-[#F1F0F7]">
                     <div className="flex items-center gap-2">
                       <div className="w-9 h-9 rounded bg-[#F1F0F7] overflow-hidden shrink-0 flex items-center justify-center">
                         {a.thumb_path && urls[a.thumb_path] ? <img src={urls[a.thumb_path]} alt="" className="w-full h-full object-cover" /> : <span className="text-[9px] text-[#A3A3AE]">—</span>}
@@ -323,6 +325,15 @@ export default function MaterialSemanaPage() {
                         <p className="text-[10px] text-[#6B6B76]">{a.codigo}{a.unidade ? ` · ${a.unidade}` : ""}</p>
                       </div>
                     </div>
+                  </td>
+                  <td className="sticky z-10 bg-white p-2 w-[90px] min-w-[90px] text-right border-b border-l border-[#F1F0F7]" style={{ left: 280 }}>{c.total ? fmtQ(c.total) : ""}</td>
+                  <td className="sticky z-10 bg-white p-2 w-[90px] min-w-[90px] text-right border-b border-[#F1F0F7] text-[#6B6B76]" style={{ left: 370 }}>{fmtQ(c.stock)}</td>
+                  <td
+                    className={`sticky z-10 bg-white p-2 w-[90px] min-w-[90px] text-right font-medium border-b border-r-2 border-[#C9C8D6] ${c.livre < 0 ? "text-red-600" : ""}`}
+                    style={{ left: 460 }}
+                    title={c.diaPior ? `Pior dia: ${diaPt(c.diaPior)} (${fmtQ(c.pior)} em uso)` : ""}
+                  >
+                    {fmtQ(c.livre)}
                   </td>
                   {eventos.map((ev) => {
                     const k = `${ev.id}:${a.id}`;
@@ -340,14 +351,6 @@ export default function MaterialSemanaPage() {
                       </td>
                     );
                   })}
-                  <td className="p-2 text-right border-b border-l border-[#F1F0F7]">{c.total ? fmtQ(c.total) : ""}</td>
-                  <td className="p-2 text-right border-b border-[#F1F0F7] text-[#6B6B76]">{fmtQ(c.stock)}</td>
-                  <td
-                    className={`p-2 text-right font-medium border-b border-[#F1F0F7] ${c.livre < 0 ? "text-red-600" : ""}`}
-                    title={c.diaPior ? `Pior dia: ${diaPt(c.diaPior)} (${fmtQ(c.pior)} em uso)` : ""}
-                  >
-                    {fmtQ(c.livre)}
-                  </td>
                 </tr>
               );
             })}
