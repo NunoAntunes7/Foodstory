@@ -18,6 +18,7 @@ export default function TarefasPage() {
   const [erro, setErro] = useState("");
   const [meuId, setMeuId] = useState<number | null>(null);
   const [ehDirecao, setEhDirecao] = useState(false);
+  const [meuGrupo, setMeuGrupo] = useState<string | null>(null);
   const [tarefas, setTarefas] = useState<Tarefa[]>([]);
   const [utilizadores, setUtilizadores] = useState<{ id: number; nome: string }[]>([]);
   const [aba, setAba] = useState<Aba>("recebidas");
@@ -29,12 +30,16 @@ export default function TarefasPage() {
   const [fPessoa, setFPessoa] = useState("Todas");
 
   const carregar = useCallback(
-    async (todas: boolean, id: number) => {
+    async (todas: boolean, id: number, grupo: string | null) => {
       if (!supabase) return;
       const lista: any[] = [];
       for (let pagina = 0; ; pagina++) {
         let q = supabase.from("tarefas").select(SELECT_TAREFA).order("criado_em", { ascending: false });
-        if (!todas) q = q.or(`responsavel_id.eq.${id},criado_por.eq.${id}`);
+        if (!todas) {
+          // as minhas, as que criei, e as atribuídas ao meu departamento que ainda ninguém assumiu
+          const dep = grupo ? `,and(responsavel_id.is.null,departamento.eq.${grupo})` : "";
+          q = q.or(`responsavel_id.eq.${id},criado_por.eq.${id}${dep}`);
+        }
         const { data, error } = await q.range(pagina * 1000, pagina * 1000 + 999);
         if (error) {
           setErro(error.message);
@@ -75,20 +80,28 @@ export default function TarefasPage() {
       const { data: g } = await supabase.from("utilizadores").select("grupo").eq("id", (eu as any).id).maybeSingle();
       const direcao = (g as any)?.grupo === "Direção";
       setEhDirecao(direcao);
+      const grupo: string | null = (g as any)?.grupo ?? null;
+      setMeuGrupo(grupo);
 
       const { data: utils } = await supabase.from("utilizadores").select("id, nome").eq("estado_conta", "Ativo").order("nome");
       setUtilizadores(utils ?? []);
-      await carregar(direcao, (eu as any).id);
+      await carregar(direcao, (eu as any).id, grupo);
       setCarregado(true);
     }
     iniciar();
   }, [router, carregar]);
 
+  // Recebida = atribuída a mim, ou ao meu departamento e ainda por assumir.
+  const recebida = useCallback(
+    (t: Tarefa) => t.responsavel_id === meuId || (t.responsavel_id === null && !!meuGrupo && t.departamento === meuGrupo),
+    [meuId, meuGrupo]
+  );
+
   const baseAba = useMemo(() => {
-    if (aba === "recebidas") return tarefas.filter((t) => t.responsavel_id === meuId);
+    if (aba === "recebidas") return tarefas.filter(recebida);
     if (aba === "enviadas") return tarefas.filter((t) => t.criado_por_id === meuId);
     return tarefas;
-  }, [tarefas, aba, meuId]);
+  }, [tarefas, aba, meuId, recebida]);
 
   const lista = useMemo(
     () =>
@@ -114,7 +127,7 @@ export default function TarefasPage() {
   }
 
   const abas: { chave: Aba; texto: string; n: number }[] = [
-    { chave: "recebidas", texto: "Recebidas", n: contar((t) => t.responsavel_id === meuId) },
+    { chave: "recebidas", texto: "Recebidas", n: contar(recebida) },
     { chave: "enviadas", texto: "Enviadas", n: contar((t) => t.criado_por_id === meuId) },
     ...(ehDirecao ? [{ chave: "todas" as Aba, texto: "Todas", n: contar(() => true) }] : []),
   ];
@@ -151,7 +164,7 @@ export default function TarefasPage() {
             meuId={meuId}
             onCriada={() => {
               setACriar(false);
-              carregar(ehDirecao, meuId);
+              carregar(ehDirecao, meuId, meuGrupo);
             }}
             onCancelar={() => setACriar(false)}
           />
