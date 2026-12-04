@@ -56,6 +56,7 @@ export const menuItems = [
   { label: "Key Figures", href: "/key-figures", icon: "chart" },
   { label: "Logística", href: "/logistica", icon: "truck" },
   { label: "Financeira", href: "/financeira", icon: "invoice" },
+  { label: "Faturas", href: "/faturas", icon: "invoice" },
   { label: "Tarefas", href: "/tarefas", icon: "check" },
   { label: "Registo de alterações", href: "/auditoria", icon: "doc" },
   { label: "Back Office", href: "/back-office", icon: "settings" }
