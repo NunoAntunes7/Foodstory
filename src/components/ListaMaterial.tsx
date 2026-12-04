@@ -444,7 +444,26 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
         >
           Imprimir lista
         </button>
-        {listaId && <HistoricoRegisto tabela="lista_material" registoId={listaId} />}
+        {listaId && (
+          <HistoricoRegisto
+            tabela="lista_material"
+            registoId={listaId}
+            filtros={[
+              `and(tabela.eq.lista_material_itens,alteracoes->>lista_id.in.(${listaId}))`,
+              ...(itensBD.length ? [`and(tabela.eq.lista_material_itens,registo_id.in.(${itensBD.map((i) => i.id).join(",")}))`] : []),
+            ]}
+            descrever={(l) => {
+              if (l.tabela !== "lista_material_itens") return null;
+              const a: any = l.alteracoes ?? {};
+              const guardado = itensBD.find((i) => String(i.id) === l.registo_id);
+              const artigoId = guardado?.artigo_id ?? (a.artigo_id ? Number(a.artigo_id) : null);
+              const nome = artigoId ? artPorId.get(artigoId)?.nome ?? `artigo ${artigoId}` : `item ${l.registo_id}`;
+              if (l.operacao === "INSERT") return `${nome}: reservou ${a.quantidade}`;
+              if (l.operacao === "DELETE") return `${nome}: retirou (eram ${a.quantidade})`;
+              return a.quantidade ? `${nome}: ${a.quantidade.de} → ${a.quantidade.para}` : `${nome}: alterado`;
+            }}
+          />
+        )}
       </div>
       <p className="text-sm text-[#6B6B6B] mb-4">
         {diaPt(evento.data)} · {evento.n_pax ?? "—"} pax · {evento.empresa ?? "sem empresa"} · stock de{" "}

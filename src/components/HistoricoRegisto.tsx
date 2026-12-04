@@ -14,12 +14,14 @@ function v(x: any) {
 
 // Botão «Histórico» que mostra, só à Direção, as alterações de um registo.
 export default function HistoricoRegisto({
-  tabela, registoId, extras = [], className = "",
+  tabela, registoId, extras = [], className = "", filtros = [], descrever,
 }: {
   tabela: string;
   registoId: number | string;
   extras?: Extra[]; // outras tabelas ligadas (ex.: stock do artigo)
   className?: string;
+  filtros?: string[]; // condições PostgREST adicionais, ex.: "and(tabela.eq.x,registo_id.in.(1,2))"
+  descrever?: (l: Linha) => string | null; // texto à medida para algumas linhas
 }) {
   const [direcao, setDirecao] = useState(false);
   const [aberto, setAberto] = useState(false);
@@ -40,12 +42,13 @@ export default function HistoricoRegisto({
     setAberto(true);
     setLinhas(null);
     if (!supabase) return;
-    const filtros = [`and(tabela.eq.${tabela},registo_id.eq.${registoId})`];
+    const filtrosBase = [`and(tabela.eq.${tabela},registo_id.eq.${registoId})`];
     extras.forEach((e) => {
-      if (e.prefixo) filtros.push(`and(tabela.eq.${e.tabela},registo_id.like.${e.prefixo}*)`);
-      else if (e.registo) filtros.push(`and(tabela.eq.${e.tabela},registo_id.eq.${e.registo})`);
+      if (e.prefixo) filtrosBase.push(`and(tabela.eq.${e.tabela},registo_id.like.${e.prefixo}*)`);
+      else if (e.registo) filtrosBase.push(`and(tabela.eq.${e.tabela},registo_id.eq.${e.registo})`);
     });
-    const { data, error } = await supabase.from("audit_log").select("*").or(filtros.join(",")).order("criado_em", { ascending: false }).limit(200);
+    const todos = [...filtrosBase, ...filtros];
+    const { data, error } = await supabase.from("audit_log").select("*").or(todos.join(",")).order("criado_em", { ascending: false }).limit(200);
     if (error) setErro(error.message);
     else setLinhas((data as Linha[]) ?? []);
   }
@@ -79,7 +82,9 @@ export default function HistoricoRegisto({
                       {" · "}{l.operacao === "INSERT" ? "criou" : l.operacao === "DELETE" ? "eliminou" : "alterou"}
                       {extra ? ` (${extra})` : ""}
                     </p>
-                    {l.operacao === "UPDATE" ? (
+                    {descrever && descrever(l) ? (
+                      <p className="text-sm">{descrever(l)}</p>
+                    ) : l.operacao === "UPDATE" ? (
                       campos.map(([c, d]) => (
                         <p key={c} className="text-sm break-words">
                           <span className="font-medium">{c.replace(/_/g, " ")}:</span>{" "}

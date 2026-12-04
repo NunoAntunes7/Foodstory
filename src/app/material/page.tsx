@@ -219,6 +219,56 @@ export default function MaterialSemanaPage() {
   }, [rascunho, eventos, artigos, celulas]);
 
   const [aGravar, setAGravar] = useState(false);
+  const [histAberto, setHistAberto] = useState(false);
+  const [histLinhas, setHistLinhas] = useState<any[] | null>(null);
+  const [histErro, setHistErro] = useState("");
+  const ehDirecao = grupos.includes("Direção");
+
+  // Histórico de alterações das listas dos eventos desta semana (só Direção).
+  async function abrirHistorico() {
+    if (!supabase) return;
+    setHistAberto(true);
+    setHistLinhas(null);
+    setHistErro("");
+    const listaIds = eventos.map((e) => e.listaId).filter((x): x is number => !!x);
+    const itemIds = Object.values(celulas).map((c) => c.itemId).filter((x) => x > 0);
+    if (listaIds.length === 0) return setHistLinhas([]);
+    const filtros = [
+      `and(tabela.eq.lista_material,registo_id.in.(${listaIds.join(",")}))`,
+      `and(tabela.eq.lista_material_itens,alteracoes->>lista_id.in.(${listaIds.join(",")}))`,
+    ];
+    if (itemIds.length) filtros.push(`and(tabela.eq.lista_material_itens,registo_id.in.(${itemIds.join(",")}))`);
+    const { data, error } = await supabase.from("audit_log").select("*").or(filtros.join(",")).order("criado_em", { ascending: false }).limit(300);
+    if (error) setHistErro(error.message);
+    else setHistLinhas(data ?? []);
+  }
+
+  // Traduz uma linha do registo para texto: evento, artigo e o que mudou.
+  function descreverHist(l: any): { evento: string; texto: string } {
+    const nomeArt = (id: number) => artigos.find((a) => a.id === id)?.nome ?? `artigo ${id}`;
+    if (l.tabela === "lista_material") {
+      const ev = eventos.find((e) => String(e.listaId) === l.registo_id);
+      const est = l.alteracoes?.estado;
+      return { evento: ev?.cliente ?? "Evento", texto: est ? `Estado da lista: ${est.de} → ${est.para}` : l.operacao === "INSERT" ? "Lista criada" : "Lista alterada" };
+    }
+    // item
+    let evId: number | null = null;
+    let artigoId: number | null = null;
+    for (const [k, c] of Object.entries(celulas)) {
+      if (String(c.itemId) === l.registo_id) { [evId, artigoId] = k.split(":").map(Number); }
+    }
+    const a = l.alteracoes ?? {};
+    if (!artigoId && a.artigo_id) artigoId = Number(a.artigo_id);
+    const listaId = a.lista_id ? Number(a.lista_id) : null;
+    const ev = eventos.find((e) => e.id === evId) ?? eventos.find((e) => e.listaId === listaId);
+    const nome = artigoId ? nomeArt(artigoId) : `item ${l.registo_id}`;
+    const q = l.operacao === "UPDATE" ? a.quantidade : null;
+    const texto =
+      l.operacao === "INSERT" ? `${nome}: reservou ${a.quantidade}`
+      : l.operacao === "DELETE" ? `${nome}: retirou (eram ${a.quantidade})`
+      : q ? `${nome}: ${q.de} → ${q.para}` : `${nome}: alterado`;
+    return { evento: ev?.cliente ?? "Evento", texto };
+  }
   const [aviso, setAviso] = useState("");
 
   useEffect(() => {
@@ -331,6 +381,9 @@ export default function MaterialSemanaPage() {
         <span className="text-sm font-medium">{diaPt(ini)} a {diaPt(fim)}</span>
         <button className="h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm" onClick={() => setDia(somarDias(ini, 7))}>→</button>
         <button className="h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm" onClick={() => setDia(hojeISO())}>Esta semana</button>
+        {ehDirecao && (
+          <button className="h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm hover:border-brand-400" onClick={abrirHistorico}>Histórico da semana</button>
+        )}
         <label className="text-xs text-[#6B6B6B] flex items-center gap-1 ml-2">
           <input type="checkbox" checked={incluirNaoGanhos} onChange={(e) => setIncluirNaoGanhos(e.target.checked)} />
           Incluir eventos ainda não adjudicados
@@ -449,6 +502,32 @@ export default function MaterialSemanaPage() {
           </tbody>
         </table>
       </div>
+      {histAberto && (
+        <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/40 p-4 overflow-auto" onClick={() => setHistAberto(false)}>
+          <div className="w-full max-w-2xl rounded-xl bg-white p-5 my-6" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-base font-medium">Histórico de alterações · {diaPt(ini)} a {diaPt(fim)}</h2>
+              <button onClick={() => setHistAberto(false)} className="h-8 w-8 rounded hover:bg-[#EFEFEC]" aria-label="Fechar">×</button>
+            </div>
+            {histErro && <p className="text-sm text-red-600">{histErro}</p>}
+            {!histLinhas && !histErro && <p className="text-sm text-[#6B6B6B]">A carregar…</p>}
+            {histLinhas && histLinhas.length === 0 && <p className="text-sm text-[#6B6B6B]">Sem alterações registadas nas listas desta semana.</p>}
+            <ul className="space-y-2">
+              {(histLinhas ?? []).map((l) => {
+                const d = descreverHist(l);
+                return (
+                  <li key={l.id} className="border-l-2 border-brand-400 pl-3">
+                    <p className="text-xs text-[#6B6B6B]">
+                      {new Date(l.criado_em).toLocaleString("pt-PT")} · <span className="font-medium text-[#1A1A1A]">{l.utilizador_nome ?? "—"}</span> · {d.evento}
+                    </p>
+                    <p className="text-sm">{d.texto}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      )}
       <p className="text-xs text-[#6B6B6B] mt-2">
         «Livre» = stock de {rotulo} menos o pior dia da semana (o material volta ao armazém no fim de cada evento). Valores a vermelho = não chega.
         Pedidos de stock a outra empresa fazem-se na lista de cada evento (clica no nome do evento).
