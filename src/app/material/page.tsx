@@ -204,55 +204,76 @@ export default function MaterialSemanaPage() {
     [eventos, celulas, rascunho, saidas, stockEmp, fontesKey]
   );
 
-  async function gravar(ev: Ev, a: Art) {
-    if (!supabase || !podeEditar) return;
-    const k = `${ev.id}:${a.id}`;
-    if (!(k in rascunho)) return;
-    const novo = lerQtd(String(rascunho[k]), a);
-    const atual = celulas[k];
-    const fecharRascunho = () => setRascunho((r) => { const { [k]: _, ...resto } = r; return resto; });
-    if ((atual?.qtd ?? 0) === novo) {
-      fecharRascunho();
-      return;
-    }
-    let erroGrava = "";
-    if (novo <= 0) {
-      if (atual) {
-        const { error } = await supabase.from("lista_material_itens").delete().eq("id", atual.itemId);
-        if (error) erroGrava = error.code === "23503" ? "Esta linha tem pedidos de stock a outra empresa; resolve-os na lista do evento." : error.message;
-      }
-      if (!erroGrava) {
-        setCelulas((c) => { const { [k]: _, ...resto } = c; return resto; });
-        fecharRascunho();
-      }
-    } else {
-      // o número novo fica logo nas células (sem piscar) e o rascunho sai no mesmo passo
-      setCelulas((c) => ({ ...c, [k]: { itemId: atual?.itemId ?? 0, qtd: novo, recebido: atual?.recebido ?? 0 } }));
-      fecharRascunho();
-      let lid = ev.listaId;
-      if (!lid) {
-        const { data, error } = await supabase.from("lista_material").insert({ pipeline_id: ev.id, criado_por: meuId }).select("id").single();
-        if (error) erroGrava = error.message;
-        else {
-          lid = (data as any).id as number;
-          setEventos((l) => l.map((x) => (x.id === ev.id ? { ...x, listaId: lid, estadoLista: "Em planeamento" } : x)));
-          await supabase.from("lista_material").update({ estado: "Em planeamento" }).eq("id", lid);
+  // Células com valor diferente do que está gravado.
+  const alteradas = useMemo(() => {
+    const out: { ev: Ev; artigoId: number; qtd: number }[] = [];
+    Object.entries(rascunho).forEach(([k, txt]) => {
+      const [eid, aid] = k.split(":").map(Number);
+      const ev = eventos.find((x) => x.id === eid);
+      const a = artigos.find((x) => x.id === aid);
+      if (!ev || !a) return;
+      const novo = lerQtd(String(txt), a);
+      if (novo !== (celulas[k]?.qtd ?? 0)) out.push({ ev, artigoId: aid, qtd: novo });
+    });
+    return out;
+  }, [rascunho, eventos, artigos, celulas]);
+
+  const [aGravar, setAGravar] = useState(false);
+  const [aviso, setAviso] = useState("");
+
+  useEffect(() => {
+    if (alteradas.length === 0) return;
+    const av = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", av);
+    return () => window.removeEventListener("beforeunload", av);
+  }, [alteradas.length]);
+
+  // Grava todas as alterações de uma vez (ficam no registo de alterações).
+  async function gravarTudo() {
+    if (!supabase || !podeEditar || alteradas.length === 0) return;
+    setAGravar(true);
+    try {
+      const porEvento = new Map<number, { ev: Ev; itens: { artigoId: number; qtd: number }[] }>();
+      alteradas.forEach((x) => {
+        const g = porEvento.get(x.ev.id) ?? { ev: x.ev, itens: [] };
+        g.itens.push({ artigoId: x.artigoId, qtd: x.qtd });
+        porEvento.set(x.ev.id, g);
+      });
+      for (const { ev, itens } of porEvento.values()) {
+        const retirar = itens.filter((i) => i.qtd <= 0).map((i) => celulas[`${ev.id}:${i.artigoId}`]?.itemId).filter((x): x is number => !!x);
+        const guardar = itens.filter((i) => i.qtd > 0);
+        if (retirar.length) {
+          const { error } = await supabase.from("lista_material_itens").delete().in("id", retirar);
+          if (error) throw new Error(error.code === "23503" ? `${ev.cliente}: há linhas com pedidos de stock a outra empresa; resolve-os na lista do evento.` : error.message);
+        }
+        if (guardar.length) {
+          let lid = ev.listaId;
+          if (!lid) {
+            const { data, error } = await supabase.from("lista_material").insert({ pipeline_id: ev.id, criado_por: meuId }).select("id").single();
+            if (error) throw new Error(error.message);
+            lid = (data as any).id as number;
+          }
+          const { error } = await supabase.from("lista_material_itens").upsert(
+            guardar.map((i) => ({ lista_id: lid, artigo_id: i.artigoId, quantidade: i.qtd })), { onConflict: "lista_id,artigo_id" }
+          );
+          if (error) throw new Error(error.message);
+          if (ev.estadoLista === "Inicial") await supabase.from("lista_material").update({ estado: "Em planeamento" }).eq("id", lid);
         }
       }
-      if (lid && !erroGrava) {
-        const { data, error } = await supabase
-          .from("lista_material_itens").upsert({ lista_id: lid, artigo_id: a.id, quantidade: novo }, { onConflict: "lista_id,artigo_id" })
-          .select("id").single();
-        if (error) erroGrava = error.message;
-        else setCelulas((c) => ({ ...c, [k]: { itemId: (data as any).id, qtd: novo, recebido: c[k]?.recebido ?? 0 } }));
-        if (!error && ev.estadoLista === "Inicial") {
-          await supabase.from("lista_material").update({ estado: "Em planeamento" }).eq("id", lid);
-          setEventos((l) => l.map((x) => (x.id === ev.id ? { ...x, estadoLista: "Em planeamento" } : x)));
-        }
-      }
+      const n = alteradas.length;
+      setRascunho({});
+      setErro("");
+      setAviso(`${n} ${n === 1 ? "alteração gravada" : "alterações gravadas"}.`);
+      await carregar();
+    } catch (e: any) {
+      setErro(e.message ?? "Erro ao gravar.");
     }
-    setErro(erroGrava);
-    if (erroGrava) { fecharRascunho(); carregar(); } // volta ao que está realmente guardado
+    setAGravar(false);
+  }
+
+  function descartarTudo() {
+    if (!window.confirm("Descartar as alterações por gravar?")) return;
+    setRascunho({});
   }
 
   const linhas = useMemo(() => {
@@ -316,6 +337,16 @@ export default function MaterialSemanaPage() {
         </label>
       </div>
 
+      {podeEditar && alteradas.length > 0 && (
+        <div className="sticky top-0 z-50 flex items-center gap-3 flex-wrap rounded-xl border border-yellow-300 bg-yellow-50 px-4 py-2 mb-3">
+          <span className="text-sm text-yellow-900 flex-1">{alteradas.length} {alteradas.length === 1 ? "alteração por gravar" : "alterações por gravar"}.</span>
+          <button onClick={descartarTudo} className="h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm">Descartar</button>
+          <button onClick={gravarTudo} disabled={aGravar} className="h-9 rounded-lg bg-brand-500 text-white text-sm font-medium px-4 hover:bg-brand-600 disabled:opacity-60">
+            {aGravar ? "A gravar…" : "Gravar alterações"}
+          </button>
+        </div>
+      )}
+      {aviso && alteradas.length === 0 && !erro && <p className="text-sm text-green-700 mb-3">{aviso}</p>}
       {!podeEditar && <p className="text-xs rounded-lg bg-[#F6F6F4] px-3 py-2 mb-3">Só Operações e Direção podem alterar as quantidades.</p>}
       {erro && <p className="text-sm text-red-600 mb-3">{erro}</p>}
       {eventos.length === 0 && (
@@ -407,7 +438,6 @@ export default function MaterialSemanaPage() {
                           className={`${inp} w-full ${q > 0 && c.livre < 0 ? "border-red-300 bg-red-50" : ""}`}
                           value={k in rascunho ? rascunho[k] : q ? String(q) : ""}
                           onChange={(e) => setRascunho({ ...rascunho, [k]: e.target.value })}
-                          onBlur={() => gravar(ev, a)}
                         />
                       </td>
                     );

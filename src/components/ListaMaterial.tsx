@@ -35,12 +35,17 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
   const [stock, setStock] = useState<Record<number, Record<number, number>>>({}); // artigo -> empresa -> qtd
   const [estadoLista, setEstadoLista] = useState<string>("Inicial");
   const [listaId, setListaId] = useState<number | null>(null);
-  const [itens, setItens] = useState<Item[]>([]);
+  const [itensBD, setItens] = useState<Item[]>([]);
+  // Alterações por gravar: artigo -> quantidade (0 = retirar). Só vão para a base de dados ao carregar em «Gravar».
+  const [draft, setDraft] = useState<Record<number, number>>({});
+  const [aGravar, setAGravar] = useState(false);
+  const [versaoInputs, setVersaoInputs] = useState(0);
   const [semana, setSemana] = useState<EventoSemana[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [catSel, setCatSel] = useState<string>(CATEGORIAS_MATERIAL[0]);
   const [pesquisa, setPesquisa] = useState("");
   const [qtdNova, setQtdNova] = useState<Record<number, string>>({});
+  const [aviso, setAviso] = useState("");
   const [imprimir, setImprimir] = useState(false); // abre a impressão (PC)
   const [previaPdf, setPreviaPdf] = useState(false); // pré-visualização com Partilhar (telemóvel)
   const [pedir, setPedir] = useState<{ itemId: number; origem: string; qtd: string } | null>(null);
@@ -140,6 +145,25 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
   }, [carregar]);
 
   const artPorId = useMemo(() => new Map(artigos.map((a) => [a.id, a])), [artigos]);
+  const itens: Item[] = useMemo(() => {
+    const base = itensBD
+      .filter((i) => !(i.artigo_id in draft && draft[i.artigo_id] === 0))
+      .map((i) => (i.artigo_id in draft ? { ...i, quantidade: draft[i.artigo_id] } : i));
+    const novos = Object.entries(draft)
+      .filter(([id, q]) => q > 0 && !itensBD.some((i) => i.artigo_id === Number(id)))
+      .map(([id, q]) => ({ id: -Number(id), lista_id: 0, artigo_id: Number(id), quantidade: q, nota: null, emprestimos: [] } as Item));
+    return [...base, ...novos];
+  }, [itensBD, draft]);
+  const nPorGravar = Object.keys(draft).length;
+
+  // Aviso ao sair com alterações por gravar.
+  useEffect(() => {
+    if (nPorGravar === 0) return;
+    const aviso = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", aviso);
+    return () => window.removeEventListener("beforeunload", aviso);
+  }, [nPorGravar]);
+
   const catNome = (a: Art) => categorias.find((c) => c.id === a.categoria_id)?.nome ?? "";
 
   // Reservas de outros eventos para um artigo, na empresa do evento.
@@ -196,36 +220,75 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
     }
   }
 
-  async function adicionar(a: Art) {
-    if (!supabase) return;
+  function definirQtd(artigoId: number, q: number) {
+    const guardado = itensBD.find((i) => i.artigo_id === artigoId);
+    setDraft((d) => {
+      const { [artigoId]: _, ...resto } = d;
+      if (guardado ? q === guardado.quantidade : q === 0) return resto; // igual ao que está gravado
+      return { ...resto, [artigoId]: q };
+    });
+  }
+
+  function adicionar(a: Art) {
     const q = lerQtd(String(qtdNova[a.id] ?? ""), a);
     if (!q || q <= 0) return setErro(`Indica a quantidade de «${a.nome}».`);
-    const lid = await garantirLista();
-    if (!lid) return;
-    const { error } = await supabase.from("lista_material_itens").insert({ lista_id: lid, artigo_id: a.id, quantidade: q });
-    if (error) return setErro(error.code === "23505" ? `«${a.nome}» já está na lista.` : error.message);
-    if (estadoLista === "Inicial") await mudarEstadoLista("Em planeamento"); // primeiro material: sai do estado Inicial
+    definirQtd(a.id, q);
     setQtdNova((x) => ({ ...x, [a.id]: "" }));
     setErro("");
-    carregar();
   }
 
-  async function mudarQtd(i: Item, valor: string) {
-    if (!supabase) return;
+  function mudarQtd(i: Item, valor: string) {
     const q = lerQtd(valor, artPorId.get(i.artigo_id));
-    if (!q || q <= 0 || q === i.quantidade) return carregar();
-    const { error } = await supabase.from("lista_material_itens").update({ quantidade: q }).eq("id", i.id);
-    if (error) setErro(error.message);
-    carregar();
+    if (!q || q <= 0 || q === i.quantidade) return setVersaoInputs((v) => v + 1); // valor inválido: volta ao anterior
+    definirQtd(i.artigo_id, q);
   }
 
-  async function remover(i: Item) {
-    if (!supabase) return;
+  function remover(i: Item) {
     const a = artPorId.get(i.artigo_id);
-    if (!window.confirm(`Retirar «${a?.nome}» da lista?`)) return;
-    const { error } = await supabase.from("lista_material_itens").delete().eq("id", i.id);
-    if (error) setErro(error.message);
-    carregar();
+    if (!window.confirm(`Retirar «${a?.nome}» da lista? (só fica gravado quando carregares em Gravar)`)) return;
+    definirQtd(i.artigo_id, 0);
+  }
+
+  function descartar() {
+    if (nPorGravar > 0 && !window.confirm("Descartar as alterações por gravar?")) return;
+    setDraft({});
+    setVersaoInputs((v) => v + 1);
+  }
+
+  // Grava todas as alterações de uma vez (ficam no registo de alterações).
+  async function gravar() {
+    if (!supabase || nPorGravar === 0) return;
+    setAGravar(true);
+    try {
+      const lid = await garantirLista();
+      if (!lid) throw new Error("Não foi possível criar a lista.");
+      const retirar: number[] = [];
+      const guardar: { lista_id: number; artigo_id: number; quantidade: number }[] = [];
+      Object.entries(draft).forEach(([id, q]) => {
+        const artigoId = Number(id);
+        const existente = itensBD.find((i) => i.artigo_id === artigoId);
+        if (q === 0) {
+          if (existente) retirar.push(existente.id);
+        } else guardar.push({ lista_id: lid, artigo_id: artigoId, quantidade: q });
+      });
+      if (retirar.length) {
+        const { error } = await supabase.from("lista_material_itens").delete().in("id", retirar);
+        if (error) throw new Error(error.code === "23503" ? "Há artigos com pedidos de stock a outra empresa; resolve-os antes de os retirar." : error.message);
+      }
+      if (guardar.length) {
+        const { error } = await supabase.from("lista_material_itens").upsert(guardar, { onConflict: "lista_id,artigo_id" });
+        if (error) throw new Error(error.message);
+      }
+      if (estadoLista === "Inicial" && guardar.length > 0) await mudarEstadoLista("Em planeamento");
+      setDraft({});
+      setVersaoInputs((v) => v + 1);
+      setErro("");
+      setAviso(`${nPorGravar} ${nPorGravar === 1 ? "alteração gravada" : "alterações gravadas"}.`);
+      await carregar();
+    } catch (e: any) {
+      setErro(e.message ?? "Erro ao gravar.");
+    }
+    setAGravar(false);
   }
 
   async function pedirEmprestimo() {
@@ -375,9 +438,9 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
         </select>
         <button
           onClick={pedirImpressao}
-          disabled={gruposImpressao.length === 0}
+          disabled={gruposImpressao.length === 0 || nPorGravar > 0}
           className="h-9 rounded-lg bg-brand-500 text-white text-sm font-medium px-4 hover:bg-brand-600 disabled:opacity-50"
-          title={gruposImpressao.length === 0 ? "Reserva material para poder imprimir" : "Imprimir ou guardar em PDF só os artigos com quantidade"}
+          title={nPorGravar > 0 ? "Grava as alterações antes de imprimir" : gruposImpressao.length === 0 ? "Reserva material para poder imprimir" : "Imprimir ou guardar em PDF só os artigos com quantidade"}
         >
           Imprimir lista
         </button>
@@ -387,6 +450,16 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
         {diaPt(evento.data)} · {evento.n_pax ?? "—"} pax · {evento.empresa ?? "sem empresa"} · stock de{" "}
         <b>{evento.fonte || "—"}</b>. Semana {diaPt(inicioSemana(evento.data).ini)} a {diaPt(inicioSemana(evento.data).fim)}.
       </p>
+      {podeEditar && nPorGravar > 0 && (
+        <div className="sticky top-0 z-30 flex items-center gap-3 flex-wrap rounded-xl border border-yellow-300 bg-yellow-50 px-4 py-2 mb-3">
+          <span className="text-sm text-yellow-900 flex-1">{nPorGravar} {nPorGravar === 1 ? "alteração por gravar" : "alterações por gravar"}.</span>
+          <button onClick={descartar} className="h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm">Descartar</button>
+          <button onClick={gravar} disabled={aGravar} className="h-9 rounded-lg bg-brand-500 text-white text-sm font-medium px-4 hover:bg-brand-600 disabled:opacity-60">
+            {aGravar ? "A gravar…" : "Gravar alterações"}
+          </button>
+        </div>
+      )}
+      {aviso && nPorGravar === 0 && !erro && <p className="text-sm text-green-700 mb-3">{aviso}</p>}
       {!empresaEvento && <p className="text-sm text-red-600 mb-3">Este evento não tem Empresa definida; sem ela não se consegue comparar com o stock.</p>}
       {!podeEditar && <p className="text-xs rounded-lg bg-[#F6F6F4] px-3 py-2 mb-3">Só Operações e Direção podem alterar esta lista.</p>}
       {erro && <p className="text-sm text-red-600 mb-3">{erro}</p>}
@@ -430,7 +503,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
                     <div className="text-right">
                       <label className="text-[11px] text-[#6B6B6B] block">Quantidade</label>
                       <input
-                        key={`${i.id}-${i.quantidade}`} defaultValue={i.quantidade} disabled={!podeEditar} inputMode="text" title={a?.unidade_alt ? `Podes escrever, por exemplo, «2 ${a.unidade_alt}» (1 ${a.unidade_alt} = ${a.qtd_por_alt})` : undefined}
+                        key={`${i.id}-${i.quantidade}-${versaoInputs}`} defaultValue={i.quantidade} disabled={!podeEditar} inputMode="text" title={a?.unidade_alt ? `Podes escrever, por exemplo, «2 ${a.unidade_alt}» (1 ${a.unidade_alt} = ${a.qtd_por_alt})` : undefined}
                         onBlur={(e) => mudarQtd(i, e.target.value)} className={`${inp} w-24 text-right`}
                       />
                     </div>
@@ -461,7 +534,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
                         {e.estado === "Pendente" && !ehDirecao && <span className="text-[#6B6B6B]">a aguardar aprovação da Direção</span>}
                       </div>
                     ))}
-                    {falta > pendente(i) && podeEditar && outras.length > 0 && (
+                    {falta > pendente(i) && podeEditar && outras.length > 0 && i.id > 0 && i.quantidade === (itensBD.find((x) => x.id === i.id)?.quantidade ?? -1) && (
                       pedir?.itemId === i.id ? (
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                           <select className={inp} value={pedir.origem} onChange={(e) => setPedir({ ...pedir, origem: e.target.value })}>

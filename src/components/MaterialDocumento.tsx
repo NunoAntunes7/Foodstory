@@ -25,24 +25,24 @@ export default function MaterialDocumento({
           <td style={{ padding: `8mm ${MARGEM} 2mm` }}>
             <table className="w-full text-[9px]" style={{ borderCollapse: "collapse" }}>
               <tbody>
-                <tr>
-                  <td className={`${c} w-[18%] text-center`} rowSpan={2} style={{ height: "17mm" }}>
+                <tr style={{ height: "8mm" }}>
+                  <td className={`${c} w-[18%] text-center`} rowSpan={2} style={{ height: "17mm" }} data-sem-ajuste="1">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src="/brand/logo-cs.png" alt="FoodStory" style={{ height: "9mm", width: "auto", display: "inline-block" }} />
                   </td>
                   <td className={`${c} text-center text-[15px] font-bold`} colSpan={2}>LISTA DE MATERIAL</td>
                   <td className={`${c} w-[22%] text-center font-bold`}>{empresa}</td>
                 </tr>
-                <tr>
+                <tr style={{ height: "8mm" }}>
                   <td className={`${c} w-[10%]`}>Tipologia</td>
                   <td className={`${c} font-bold`} colSpan={2}>{tipologia}</td>
                 </tr>
-                <tr>
+                <tr style={{ height: "7mm" }}>
                   <td className={`${c} font-bold`}>CLIENTE:</td>
                   <td className={`${c} font-bold`} colSpan={2}>{cliente}</td>
                   <td className={`${c}`}>N PAX <b className="ml-1">{pax ?? ""}</b></td>
                 </tr>
-                <tr>
+                <tr style={{ height: "7mm" }}>
                   <td className={`${c} font-bold`}>LOCAL:</td>
                   <td className={`${c} font-bold`} colSpan={2}>{local}</td>
                   <td className={`${c}`}>DATA <b className="ml-1">{diaPt(data)}</b></td>
@@ -55,7 +55,7 @@ export default function MaterialDocumento({
                 <col style={{ width: "13%" }} /><col style={{ width: "13%" }} /><col style={{ width: "18%" }} />
               </colgroup>
               <tbody>
-                <tr style={{ background: "#1F5A3A", color: "#fff" }}>
+                <tr style={{ background: "#1F5A3A", color: "#fff", height: "6mm" }}>
                   <td className={h}>Material</td><td className={h}>Imagem</td><td className={h}>Pedido</td>
                   <td className={h}>Separado</td><td className={h}>Carregado</td><td className={h}>Notas</td>
                 </tr>
