@@ -36,7 +36,7 @@ const COR_ESTADO: Record<string, string> = {
   [SEM_CS]: "bg-[#EFEFEC] text-[#6B6B6B]",
   [SEM_LISTA]: "bg-orange-100 text-orange-800",
 };
-const COR_EMPRESA: Record<string, string> = { Vandelli: "#E2EFDA", Regium: "#FFE699" };
+const COR_EMPRESA: Record<string, string> = { Vandelli: "#E2EFDA", Regium: "#FFE699", CCB: "#DDEBF7" };
 const sel = "h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm";
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -274,7 +274,7 @@ export default function ListaMaterialEventosPage() {
                   key={l.pipelineId}
                   title="Ctrl+clique abre num novo separador"
                   onClick={(ev) => abrir(l, ev)}
-                  style={COR_EMPRESA[l.empresa] ? { backgroundColor: COR_EMPRESA[l.empresa] } : undefined}
+                  style={COR_EMPRESA[l.fonte] ? { backgroundColor: COR_EMPRESA[l.fonte] } : undefined}
                   className="border-b border-[#EFEFEC] last:border-0 cursor-pointer hover:brightness-95 transition"
                 >
                   <td className="px-4 py-3 whitespace-nowrap">{l.data.split("-").reverse().join("/")}</td>

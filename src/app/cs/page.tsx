@@ -40,6 +40,8 @@ const COR_ESTADO: Record<string, string> = {
   [SEM_CS]: "bg-[#EFEFEC] text-[#6B6B6B]",
 };
 const COR_EMPRESA: Record<string, string> = { Vandelli: "#E2EFDA", Regium: "#FFE699" };
+const COR_CCB = "#DDEBF7";
+const ehCcb = (c: string) => c.trim().toUpperCase() === "CCB";
 const sel = "h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm";
 
 function norm(s: string) {
@@ -312,7 +314,7 @@ export default function CsListaPage() {
                   key={l.chave}
                   title="Ctrl+clique abre num novo separador"
                   onClick={(ev) => abrir(l, ev)}
-                  style={COR_EMPRESA[l.empresa] ? { backgroundColor: COR_EMPRESA[l.empresa] } : undefined}
+                  style={ehCcb(l.cat_espaco) ? { backgroundColor: COR_CCB } : COR_EMPRESA[l.empresa] ? { backgroundColor: COR_EMPRESA[l.empresa] } : undefined}
                   className="border-b border-[#EFEFEC] last:border-0 cursor-pointer hover:brightness-95 transition"
                 >
                   <td className="px-4 py-3 whitespace-nowrap">{l.data.split("-").reverse().join("/")}</td>

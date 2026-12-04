@@ -43,7 +43,7 @@ function chaveDia(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-const COR_EMPRESA: Record<string, string> = { Vandelli: "#E2EFDA", Regium: "#FFE699" };
+const COR_EMPRESA: Record<string, string> = { Vandelli: "#E2EFDA", Regium: "#FFE699", CCB: "#DDEBF7" };
 
 // Como no Pipeline: Vandelli e Regium têm cor própria; Foodstory fica com a cor do status.
 function corDe(i: Item) {
@@ -152,7 +152,7 @@ export default function CalendarioPage() {
         const { data: lote, error } = await supabase
           .from("pipeline")
           .select(
-            `id, data, status, n_pax, empresa, tipo_servico, espaco,
+            `id, data, status, n_pax, empresa, categorias_espaco(nome), tipo_servico, espaco,
              cliente_final:clientes!pipeline_cliente_final_id_fkey(nome),
              pipeline_comerciais(utilizadores(nome))`
           )
@@ -200,7 +200,7 @@ export default function CalendarioPage() {
           pessoas: comerciais,
           status: e.status,
           pax: Number(e.n_pax ?? 0),
-          empresa: e.empresa ?? undefined,
+          empresa: String(e.categorias_espaco?.nome ?? "").trim().toUpperCase() === "CCB" ? "CCB" : e.empresa ?? undefined,
           link: `/pipeline/${e.id}/editar`
         });
       }

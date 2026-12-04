@@ -11,6 +11,8 @@ import { statusProbabilidade, type Status } from "@/lib/mockData";
 
 const TODOS_STATUS: Status[] = ["Ganho", "Boa possibilidade", "Em análise", "Perdido"];
 const COR_EMPRESA: Record<string, string> = { Vandelli: "#E2EFDA", Regium: "#FFE699" };
+const COR_CCB = "#DDEBF7";
+const ehCcb = (c: string) => c.trim().toUpperCase() === "CCB";
 
 type PipelineEvento = {
   id: number;
@@ -321,7 +323,7 @@ export default function PipelinePage() {
                   if ((ev.ctrlKey || ev.metaKey || ev.shiftKey) && abrirEmNovoSeparador(caminho)) return;
                   router.push(caminho);
                 }}
-                style={COR_EMPRESA[e.empresa] ? { backgroundColor: COR_EMPRESA[e.empresa] } : undefined}
+                style={ehCcb(e.cat_espaco) ? { backgroundColor: COR_CCB } : COR_EMPRESA[e.empresa] ? { backgroundColor: COR_EMPRESA[e.empresa] } : undefined}
                 className="border-b border-[#EFEFEC] last:border-0 cursor-pointer hover:brightness-95 transition"
               >
                 <td className="px-4 py-3 text-[#6B6B6B]">{e.n_evento ?? "—"}</td>
