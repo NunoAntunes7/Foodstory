@@ -19,6 +19,7 @@ type Item = {
   link?: string;
   concluida?: boolean;
   pax?: number;
+  empresa?: string;
 };
 
 type Alerta = { id: number; titulo: string; prazo: string | null; responsavel: string; evento: string; dataEvento: string; pipelineId: number };
@@ -42,9 +43,16 @@ function chaveDia(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+const COR_EMPRESA: Record<string, string> = { Vandelli: "#E2EFDA", Regium: "#FFE699" };
+
+// Como no Pipeline: Vandelli e Regium têm cor própria; Foodstory fica com a cor do status.
 function corDe(i: Item) {
   if (i.tipo === "tarefa") return COR_TAREFA;
+  if (i.empresa && COR_EMPRESA[i.empresa]) return "text-[#1A1A1A]";
   return COR_STATUS[i.status as Status];
+}
+function estiloDe(i: Item) {
+  return i.tipo === "evento" && i.empresa && COR_EMPRESA[i.empresa] ? { backgroundColor: COR_EMPRESA[i.empresa] } : undefined;
 }
 
 function simbolo(i: Item) {
@@ -144,7 +152,7 @@ export default function CalendarioPage() {
         const { data: lote, error } = await supabase
           .from("pipeline")
           .select(
-            `id, data, status, n_pax, tipo_servico, espaco,
+            `id, data, status, n_pax, empresa, tipo_servico, espaco,
              cliente_final:clientes!pipeline_cliente_final_id_fkey(nome),
              pipeline_comerciais(utilizadores(nome))`
           )
@@ -192,6 +200,7 @@ export default function CalendarioPage() {
           pessoas: comerciais,
           status: e.status,
           pax: Number(e.n_pax ?? 0),
+          empresa: e.empresa ?? undefined,
           link: `/pipeline/${e.id}/editar`
         });
       }
@@ -447,7 +456,7 @@ export default function CalendarioPage() {
                     {doDia.slice(0, 3).map((i) => (
                       <div
                         key={i.chave}
-                        className={`truncate rounded px-1 text-[11px] leading-5 ${corDe(i)} ${i.concluida ? "line-through opacity-60" : ""}`}
+                        style={estiloDe(i)} className={`truncate rounded px-1 text-[11px] leading-5 ${corDe(i)} ${i.concluida ? "line-through opacity-60" : ""}`}
                       >
                         {simbolo(i)} {i.titulo}
                       </div>
@@ -474,7 +483,7 @@ export default function CalendarioPage() {
                     disabled={!i.link}
                     onClick={(ev) => i.link && abrir(i.link, ev)}
                     title={i.link ? "Abre num novo separador" : undefined}
-                    className={`w-full rounded-lg p-2 text-left text-sm ${corDe(i)} ${i.link ? "hover:opacity-80" : "cursor-default"} ${i.concluida ? "line-through opacity-60" : ""}`}
+                    style={estiloDe(i)} className={`w-full rounded-lg p-2 text-left text-sm ${corDe(i)} ${i.link ? "hover:opacity-80" : "cursor-default"} ${i.concluida ? "line-through opacity-60" : ""}`}
                   >
                     <p className="font-medium">
                       {simbolo(i)} {i.titulo}
