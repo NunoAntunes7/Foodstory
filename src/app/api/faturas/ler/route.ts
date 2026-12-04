@@ -56,7 +56,7 @@ const ESQUEMA = {
 };
 
 const INSTRUCOES = `És um assistente de contabilidade em Portugal. Recebes imagens (páginas) de UMA fatura ou documento de fornecedor, que pode estar fotografada, torta ou com sombras.
-Extrai os dados exatamente como estão no documento, chamando a ferramenta registar_fatura.
+Extrai os dados exatamente como estão no documento e responde SEMPRE chamando a ferramenta registar_fatura (nunca respondas só com texto).
 Regras:
 - Valores monetários e quantidades como números com ponto decimal (ex.: "27,565" -> 27.565; "1.234,50" -> 1234.5).
 - Datas no formato AAAA-MM-DD.
@@ -114,7 +114,8 @@ export async function POST(req: Request) {
       max_tokens: 4096,
       system: INSTRUCOES,
       tools: [{ name: "registar_fatura", description: "Regista os dados lidos da fatura.", input_schema: ESQUEMA }],
-      tool_choice: { type: "tool", name: "registar_fatura" },
+      // Alguns modelos não aceitam forçar a ferramenta; por isso pede-se no texto e aceita-se "auto".
+      tool_choice: { type: "auto" },
       messages: [{ role: "user", content: conteudo }],
     }),
   });
@@ -125,6 +126,16 @@ export async function POST(req: Request) {
   }
   const dados = await resp.json();
   const uso = (dados.content ?? []).find((c: any) => c.type === "tool_use");
-  if (!uso) return NextResponse.json({ erro: "A IA não devolveu dados da fatura." }, { status: 502 });
-  return NextResponse.json({ fatura: uso.input });
+  if (uso) return NextResponse.json({ fatura: uso.input });
+  // Plano B: se respondeu em texto, tenta extrair o JSON.
+  const texto = (dados.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n");
+  const m = texto.match(/\{[\s\S]*\}/);
+  if (m) {
+    try {
+      return NextResponse.json({ fatura: JSON.parse(m[0]) });
+    } catch {
+      /* continua */
+    }
+  }
+  return NextResponse.json({ erro: "A IA não devolveu dados da fatura em formato utilizável." }, { status: 502 });
 }
