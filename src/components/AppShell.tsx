@@ -28,6 +28,7 @@ function tituloDe(path: string): string {
   if (path.startsWith("/tarefas")) return "Tarefas";
   if (path === "/cs") return "CS";
   if (path.startsWith("/inventario")) return "Inventário";
+  if (path.startsWith("/material/semana")) return "Mapa semanal";
   if (path.startsWith("/material")) return "Lista de Material";
   const fat = path.match(/^\/faturas\/(\d+)/);
   if (fat) return `Fatura #${fat[1]}`;

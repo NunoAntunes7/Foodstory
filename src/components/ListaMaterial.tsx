@@ -424,7 +424,7 @@ export default function ListaMaterial({ pipelineId }: { pipelineId: number }) {
       <a href={`/pipeline/${pipelineId}/editar`} className="text-xs text-[#6B6B6B] hover:underline">← Evento</a>
       <div className="flex items-start justify-between flex-wrap gap-3 mt-1 mb-1">
         <h1 className="text-xl font-medium">Lista de Material · {evento.cliente}</h1>
-        <a href={`/material?dia=${evento.data}&fonte=${encodeURIComponent(evento.fonte)}`} className="h-9 rounded-lg border border-[#E4E4E0] bg-white text-sm px-3 flex items-center hover:border-brand-400">
+        <a href={`/material/semana?dia=${evento.data}&fonte=${encodeURIComponent(evento.fonte)}`} className="h-9 rounded-lg border border-[#E4E4E0] bg-white text-sm px-3 flex items-center hover:border-brand-400">
           Ver semana
         </a>
         <select
