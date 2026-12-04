@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { lerQtd, lerTudo, norm, urlsAssinadas } from "@/lib/inventario";
@@ -219,6 +219,27 @@ export default function MaterialSemanaPage() {
   }, [rascunho, eventos, artigos, celulas]);
 
   const [aGravar, setAGravar] = useState(false);
+  // Barra de deslocação horizontal também por cima da tabela, sincronizada com a de baixo.
+  const topoRef = useRef<HTMLDivElement>(null);
+  const corpoRef = useRef<HTMLDivElement>(null);
+  const [larguraTabela, setLarguraTabela] = useState(0);
+  const sincronizando = useRef(false);
+  useEffect(() => {
+    const el = corpoRef.current;
+    if (!el) return;
+    const medir = () => setLarguraTabela(el.scrollWidth);
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    if (el.firstElementChild) ro.observe(el.firstElementChild);
+    return () => ro.disconnect();
+  });
+  function sincronizar(origem: "topo" | "corpo") {
+    if (sincronizando.current) { sincronizando.current = false; return; }
+    const de = origem === "topo" ? topoRef.current : corpoRef.current;
+    const para = origem === "topo" ? corpoRef.current : topoRef.current;
+    if (de && para && para.scrollLeft !== de.scrollLeft) { sincronizando.current = true; para.scrollLeft = de.scrollLeft; }
+  }
   const [histAberto, setHistAberto] = useState(false);
   const [histLinhas, setHistLinhas] = useState<any[] | null>(null);
   const [histErro, setHistErro] = useState("");
@@ -432,7 +453,16 @@ export default function MaterialSemanaPage() {
         </button>
       </div>
 
-      <div className="rounded-xl border border-[#E4E4E0] bg-white overflow-auto max-h-[70vh]">
+      <div
+        ref={topoRef}
+        onScroll={() => sincronizar("topo")}
+        className="overflow-x-auto overflow-y-hidden rounded-t-xl border border-b-0 border-[#E4E4E0] bg-white"
+        style={{ height: 16 }}
+        aria-hidden
+      >
+        <div style={{ width: larguraTabela, height: 1 }} />
+      </div>
+      <div ref={corpoRef} onScroll={() => sincronizar("corpo")} className="rounded-b-xl border border-[#E4E4E0] bg-white overflow-auto max-h-[70vh]">
         <table className="text-sm border-separate border-spacing-0">
           <thead>
             <tr>
