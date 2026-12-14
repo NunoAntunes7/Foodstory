@@ -113,6 +113,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
   const [tiposServicoSugestoes, setTiposServicoSugestoes] = useState<string[]>([]);
   const [operacaoSugestoes, setOperacaoSugestoes] = useState<string[]>([]);
   const [meuUtilizadorId, setMeuUtilizadorId] = useState<number | null>(null);
+  const [leadOrigem, setLeadOrigem] = useState<number | null>(null);
 
   useEffect(() => {
     async function carregar() {
@@ -216,6 +217,28 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
           producao_limpeza: e.producao_limpeza != null ? String(e.producao_limpeza) : "",
           producao_outros: e.producao_outros != null ? String(e.producao_outros) : "",
         });
+      }
+
+      // Novo evento a partir de uma lead: pré-preenche com os dados da lead.
+      if (!modoEdicao) {
+        const leadId = Number(new URLSearchParams(window.location.search).get("lead"));
+        if (leadId) {
+          const { data: l } = await supabase.from("leads").select("*").eq("id", leadId).maybeSingle();
+          if (l) {
+            const x: any = l;
+            setLeadOrigem(leadId);
+            setForm((f) => ({
+              ...f,
+              cliente_direto: x.cliente_nome ?? "",
+              cliente_final: x.cliente_nome ?? "",
+              n_pax: x.n_pax != null ? String(x.n_pax) : "",
+              data: x.data_evento ?? f.data,
+              tipo_servico: x.tipo_servico ?? "",
+              espaco: x.local ?? "",
+              comerciais: x.responsavel_id ? [x.responsavel_id] : f.comerciais,
+            }));
+          }
+        }
       }
 
       setCarregado(true);
@@ -481,6 +504,10 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
         const { data: criado, error } = await supabase.from("pipeline").insert(payload).select("id").single();
         if (error) throw error;
         pipelineId = (criado as any).id;
+        // Liga a lead ao evento criado.
+        if (leadOrigem && pipelineId) {
+          await supabase.from("leads").update({ estado: "Convertida", pipeline_id: pipelineId, atualizado_em: new Date().toISOString() }).eq("id", leadOrigem);
+        }
       }
 
       // Valores novos escolhidos nos campos "S/I" passam a fazer parte das opções.
@@ -551,6 +578,12 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
           )}
         </div>
       </div>
+
+      {leadOrigem && (
+        <p className="mb-4 rounded-lg bg-brand-50 border border-brand-100 text-sm text-brand-600 px-4 py-3">
+          Novo evento a partir da <a className="underline" href={`/leads/${leadOrigem}`}>lead #{leadOrigem}</a>. Completa os campos obrigatórios e guarda: a lead passa a «Convertida».
+        </p>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <Grupo titulo="Início" abertoInicial>

@@ -49,6 +49,7 @@ export const tarefasMock: Tarefa[] = [
 
 export const menuItems = [
   { label: "Calendário", href: "/calendario", icon: "calendar" },
+  { label: "Leads", href: "/leads", icon: "doc" },
   { label: "Pipeline", href: "/pipeline", icon: "pipeline" },
   { label: "CS", href: "/cs", icon: "doc" },
   { label: "Inventário", href: "/inventario", icon: "box" },
