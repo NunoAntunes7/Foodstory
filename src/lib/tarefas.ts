@@ -16,10 +16,11 @@ export type Tarefa = {
   criado_por_id: number | null;
   criado_por_nome: string;
   pipeline_id: number | null;
+  lead_id: number | null;
   evento_label: string | null;
 };
 
-export const SELECT_TAREFA = `id, titulo, descricao, prazo, estado, prioridade, departamento, criado_em, pipeline_id,
+export const SELECT_TAREFA = `id, titulo, descricao, prazo, estado, prioridade, departamento, criado_em, pipeline_id, lead_id,
   responsavel:utilizadores!tarefas_responsavel_id_fkey(id, nome),
   criador:utilizadores!tarefas_criado_por_fkey(id, nome),
   pipeline:pipeline_id(id, data, cliente_direto:clientes!pipeline_cliente_direto_id_fkey(nome))`;
@@ -44,6 +45,7 @@ export function mapearTarefa(t: any): Tarefa {
     criado_por_id: t.criador?.id ?? null,
     criado_por_nome: t.criador?.nome ?? "—",
     pipeline_id: t.pipeline_id,
+    lead_id: t.lead_id ?? null,
     evento_label: t.pipeline ? `${t.pipeline.cliente_direto?.nome ?? "Evento"} · ${dataPt(t.pipeline.data)}` : null,
   };
 }

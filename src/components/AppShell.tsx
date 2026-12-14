@@ -89,7 +89,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const contador = useRef(0);
   const iframes = useRef<Record<number, HTMLIFrameElement | null>>({});
 
-  const semShell = SEM_SHELL.includes(pathname);
+  const semShell = SEM_SHELL.includes(pathname) || pathname.startsWith("/outlook");
 
   // Dentro de um iframe (separador) a página aparece sem menu; no topo, com shell.
   useEffect(() => {

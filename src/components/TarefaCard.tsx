@@ -119,6 +119,17 @@ export default function TarefaCard({
             Assumir
           </button>
         )}
+        {t.lead_id && (
+          <Link
+            href={`/leads/${t.lead_id}`}
+            onClick={(ev) => {
+              if ((ev.ctrlKey || ev.metaKey || ev.shiftKey) && abrirEmNovoSeparador(`/leads/${t.lead_id}`)) ev.preventDefault();
+            }}
+            className="h-8 rounded-lg bg-brand-500 text-white px-3 text-xs font-medium flex items-center hover:bg-brand-600"
+          >
+            Abrir lead
+          </Link>
+        )}
         {t.pipeline_id && t.titulo.startsWith("Criar CS") && (
           <Link
             href={`/pipeline/${t.pipeline_id}/cs`}
