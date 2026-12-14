@@ -15,12 +15,14 @@ export default function TarefaForm({
   utilizadores,
   meuId,
   pipelineIdFixo,
+  ligacao,
   onCriada,
   onCancelar,
 }: {
   utilizadores: { id: number; nome: string }[];
   meuId: number | null;
   pipelineIdFixo?: number;
+  ligacao?: { lead_id?: number | null; cliente_id?: number | null; contacto_id?: number | null };
   onCriada: () => void;
   onCancelar?: () => void;
 }) {
@@ -73,7 +75,7 @@ export default function TarefaForm({
     if (!titulo.trim()) return setErro("Escreve o texto da tarefa.");
     if (!responsavel) return setErro("Escolhe a quem (pessoa ou departamento) atribuis a tarefa.");
     const paraDepartamento = responsavel.startsWith("d:");
-    if (!pipelineIdFixo && tipoEvento === "evento" && !evento) return setErro("Escolhe o evento, ou muda para Geral.");
+    if (!pipelineIdFixo && !ligacao && tipoEvento === "evento" && !evento) return setErro("Escolhe o evento, ou muda para Geral.");
     setAGuardar(true);
     const { error } = await supabase.from("tarefas").insert({
       titulo: titulo.trim(),
@@ -87,6 +89,7 @@ export default function TarefaForm({
       criado_por: meuId,
       concluido_em: estado === "Concluída" ? new Date().toISOString() : null,
       origem: "Manual",
+      ...(ligacao ?? {}),
     });
     setAGuardar(false);
     if (error) return setErro(error.message);
@@ -95,7 +98,7 @@ export default function TarefaForm({
 
   return (
     <form onSubmit={criar} className="space-y-3">
-      {!pipelineIdFixo && (
+      {!pipelineIdFixo && !ligacao && (
         <div>
           <label className={rotulo}>Evento</label>
           <div className="flex gap-2 mb-2">

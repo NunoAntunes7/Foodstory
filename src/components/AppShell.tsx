@@ -9,7 +9,7 @@ import { menuItems } from "@/lib/mockData";
 const SEM_SHELL = ["/login", "/definir-password"];
 
 // Áreas já construídas. As restantes aparecem no menu como "em breve".
-const DISPONIVEIS = ["/calendario", "/pipeline", "/leads", "/cs", "/inventario", "/material", "/faturas", "/auditoria", "/key-figures", "/tarefas", "/back-office"];
+const DISPONIVEIS = ["/calendario", "/pipeline", "/leads", "/contactos", "/cs", "/inventario", "/material", "/faturas", "/auditoria", "/key-figures", "/tarefas", "/back-office"];
 
 type Separador = { id: number; src: string; path: string; titulo: string };
 
@@ -24,6 +24,10 @@ function tituloDe(path: string): string {
   if (mat) return `Material #${mat[1]}`;
   const editar = path.match(/^\/pipeline\/(\d+)\/editar/);
   if (editar) return `Evento #${editar[1]}`;
+  if (path === "/contactos/nova") return "Nova empresa";
+  const emp = path.match(/^\/contactos\/(\d+)/);
+  if (emp) return `Empresa #${emp[1]}`;
+  if (path.startsWith("/contactos")) return "Contactos";
   if (path === "/leads/nova") return "Nova lead";
   const lead = path.match(/^\/leads\/(\d+)/);
   if (lead) return `Lead #${lead[1]}`;

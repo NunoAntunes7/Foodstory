@@ -8,6 +8,7 @@ import KpiCard from "@/components/KpiCard";
 import { supabase } from "@/lib/supabaseClient";
 import { abrirEmNovoSeparador } from "@/lib/tabs";
 import { statusProbabilidade, type Status } from "@/lib/mockData";
+import { lerFunil } from "@/lib/funil";
 
 const TODOS_STATUS: Status[] = ["Ganho", "Boa possibilidade", "Em análise", "Perdido"];
 const COR_EMPRESA: Record<string, string> = { Vandelli: "#E2EFDA", Regium: "#FFE699" };
@@ -47,6 +48,8 @@ export default function PipelinePage() {
   const [carregado, setCarregado] = useState(false);
   const [erro, setErro] = useState("");
   const [eventos, setEventos] = useState<PipelineEvento[]>([]);
+  const [prob, setProb] = useState<Record<string, number>>(statusProbabilidade);
+  useEffect(() => { lerFunil().then((f) => setProb({ ...statusProbabilidade, ...f.pipeline })); }, []);
 
   const anoAtual = new Date().getFullYear();
   const mesesDisponiveis = useMemo(
@@ -193,13 +196,13 @@ export default function PipelinePage() {
     const totais = { total: 0, ponderado: 0, ganho: 0, boa: 0, analise: 0 };
     for (const e of eventosFiltrados) {
       totais.total += e.proveito;
-      totais.ponderado += e.proveito * statusProbabilidade[e.status];
+      totais.ponderado += e.proveito * (prob[e.status] ?? 0);
       if (e.status === "Ganho") totais.ganho += e.proveito;
       if (e.status === "Boa possibilidade") totais.boa += e.proveito;
       if (e.status === "Em análise") totais.analise += e.proveito;
     }
     return totais;
-  }, [eventosFiltrados]);
+  }, [eventosFiltrados, prob]);
 
   function toggleStatus(s: Status) {
     setStatusAtivos((prev) => (prev.includes(s) ? prev.filter((x) => x !== s) : [...prev, s]));

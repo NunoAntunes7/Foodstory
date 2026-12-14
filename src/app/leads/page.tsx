@@ -6,10 +6,11 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { abrirEmNovoSeparador } from "@/lib/tabs";
 import { COR_ESTADO_LEAD, ESTADOS_LEAD, ORIGENS_LEAD } from "@/lib/leads";
+import { eur, lerFunil, FUNIL_POR_OMISSAO } from "@/lib/funil";
 
 type Linha = {
   id: number; estado: string; origem: string; cliente_nome: string | null; contacto_nome: string | null; tipo_servico: string | null;
-  n_pax: number | null; data_evento: string | null; criado_em: string; pipeline_id: number | null; responsavel: string;
+  n_pax: number | null; valor_estimado: number | null; data_evento: string | null; criado_em: string; pipeline_id: number | null; responsavel: string;
 };
 const sel = "h-9 rounded-lg border border-[#E4E4E0] bg-white px-3 text-sm";
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
@@ -23,6 +24,8 @@ export default function LeadsPage() {
   const [fOrigem, setFOrigem] = useState("Todas");
   const [fResp, setFResp] = useState("Todos");
   const [q, setQ] = useState("");
+  const [probs, setProbs] = useState<Record<string, number>>(FUNIL_POR_OMISSAO.lead);
+  useEffect(() => { lerFunil().then((f) => setProbs(f.lead)); }, []);
 
   async function carregar() {
     if (!supabase) { setErro("Supabase não está configurado."); setCarregado(true); return; }
@@ -31,7 +34,7 @@ export default function LeadsPage() {
     const todas: any[] = [];
     for (let p = 0; ; p++) {
       const { data, error } = await supabase.from("leads")
-        .select("id, estado, origem, cliente_nome, contacto_nome, tipo_servico, n_pax, data_evento, criado_em, pipeline_id, utilizadores!leads_responsavel_id_fkey(nome)")
+        .select("id, estado, origem, cliente_nome, contacto_nome, tipo_servico, n_pax, valor_estimado, data_evento, criado_em, pipeline_id, utilizadores!leads_responsavel_id_fkey(nome)")
         .order("criado_em", { ascending: false }).range(p * 1000, p * 1000 + 999);
       if (error) { setErro(error.message + " (o ficheiro leads.sql já foi corrido?)"); setCarregado(true); return; }
       todas.push(...(data ?? []));
@@ -50,6 +53,8 @@ export default function LeadsPage() {
     if (q.trim() && !norm(`${l.cliente_nome ?? ""} ${l.contacto_nome ?? ""} ${l.tipo_servico ?? ""}`).includes(norm(q))) return false;
     return true;
   }), [linhas, fEstado, fOrigem, fResp, q]);
+  const totalValor = visiveis.reduce((a, l) => a + (l.valor_estimado ?? 0), 0);
+  const totalPonderado = visiveis.reduce((a, l) => a + (l.valor_estimado ?? 0) * (probs[l.estado] ?? 0), 0);
   const contar = (e: string) => linhas.filter((l) => l.estado === e).length;
 
   async function mudarEstado(l: Linha, estado: string) {
@@ -93,17 +98,18 @@ export default function LeadsPage() {
         </select>
       </div>
 
+      {totalValor > 0 && <p className="text-sm text-[#6B6B6B] mb-3">Valor estimado: <strong>{eur(totalValor)}</strong> · ponderado pela fase: <strong>{eur(totalPonderado)}</strong></p>}
       {erro && <p className="text-sm text-red-600 mb-3">{erro}</p>}
 
       <div className="rounded-xl border border-[#E4E4E0] bg-white overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-[#6B6B6B] border-b border-[#E4E4E0]">
-              {["Recebida", "Estado", "Origem", "Cliente", "Contacto", "Serviço", "N Pax", "Data evento", "Responsável", ""].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}
+              {["Recebida", "Estado", "Origem", "Cliente", "Contacto", "Serviço", "N Pax", "Valor est.", "Data evento", "Responsável", ""].map((h) => <th key={h} className="px-4 py-3 font-medium">{h}</th>)}
             </tr>
           </thead>
           <tbody>
-            {!carregado && <tr><td colSpan={10} className="px-4 py-8 text-center text-[#6B6B6B]">A carregar…</td></tr>}
+            {!carregado && <tr><td colSpan={11} className="px-4 py-8 text-center text-[#6B6B6B]">A carregar…</td></tr>}
             {carregado && visiveis.map((l) => (
               <tr key={l.id} title="Ctrl+clique abre num novo separador" onClick={(ev) => abrir(l, ev)} className="border-b border-[#EFEFEC] last:border-0 cursor-pointer hover:bg-[#FAFAF8]">
                 <td className="px-4 py-3 whitespace-nowrap">{data(l.criado_em)}</td>
@@ -121,6 +127,7 @@ export default function LeadsPage() {
                 <td className="px-4 py-3 text-[#6B6B6B]">{l.contacto_nome ?? "—"}</td>
                 <td className="px-4 py-3 text-[#6B6B6B]">{l.tipo_servico ?? "—"}</td>
                 <td className="px-4 py-3 text-[#6B6B6B]">{l.n_pax ?? "—"}</td>
+                <td className="px-4 py-3 text-[#6B6B6B] whitespace-nowrap">{l.valor_estimado != null ? eur(l.valor_estimado) : "—"}</td>
                 <td className="px-4 py-3 text-[#6B6B6B] whitespace-nowrap">{data(l.data_evento)}</td>
                 <td className="px-4 py-3 text-[#6B6B6B]">{l.responsavel}</td>
                 <td className="px-4 py-3 whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
@@ -132,7 +139,7 @@ export default function LeadsPage() {
                 </td>
               </tr>
             ))}
-            {carregado && visiveis.length === 0 && <tr><td colSpan={10} className="px-4 py-8 text-center text-[#6B6B6B]">Sem leads para os filtros escolhidos.</td></tr>}
+            {carregado && visiveis.length === 0 && <tr><td colSpan={11} className="px-4 py-8 text-center text-[#6B6B6B]">Sem leads para os filtros escolhidos.</td></tr>}
           </tbody>
         </table>
       </div>

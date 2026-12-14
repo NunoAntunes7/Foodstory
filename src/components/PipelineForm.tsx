@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import type { Status } from "@/lib/mockData";
 import TarefasEvento from "@/components/TarefasEvento";
+import Interacoes from "@/components/Interacoes";
 import Combobox, { normalizar } from "@/components/Combobox";
 import { avaliar, formatarNumero } from "@/lib/calc";
 
@@ -506,7 +507,7 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
         pipelineId = (criado as any).id;
         // Liga a lead ao evento criado.
         if (leadOrigem && pipelineId) {
-          await supabase.from("leads").update({ estado: "Convertida", pipeline_id: pipelineId, atualizado_em: new Date().toISOString() }).eq("id", leadOrigem);
+          await supabase.from("leads").update({ estado: "Convertida", pipeline_id: pipelineId, cliente_id: clienteFinalId, atualizado_em: new Date().toISOString() }).eq("id", leadOrigem);
         }
       }
 
@@ -753,7 +754,8 @@ export default function PipelineForm({ eventoId }: { eventoId?: number }) {
       </form>
 
       {modoEdicao && eventoId && (
-        <div className="mt-6">
+        <div className="mt-6 space-y-6">
+          <Interacoes pipelineId={eventoId} />
           <TarefasEvento pipelineId={eventoId} meuUtilizadorId={meuUtilizadorId} />
         </div>
       )}

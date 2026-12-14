@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import HistoricoRegisto from "@/components/HistoricoRegisto";
-import { COR_ESTADO_LEAD, ESTADOS_LEAD, ORIGENS_LEAD } from "@/lib/leads";
+import Combobox, { normalizar } from "@/components/Combobox";
+import Interacoes from "@/components/Interacoes";
+import TarefasLigadas from "@/components/TarefasLigadas";
+import { ESTADOS_LEAD, ORIGENS_LEAD } from "@/lib/leads";
+import { eur, lerFunil, FUNIL_POR_OMISSAO } from "@/lib/funil";
 
 const input = "w-full h-10 rounded-lg border border-[#E4E4E0] px-3 text-sm";
 const label = "block text-xs mb-1 text-[#6B6B6B]";
@@ -12,11 +16,11 @@ const label = "block text-xs mb-1 text-[#6B6B6B]";
 type Form = {
   estado: string; origem: string; cliente_nome: string; contacto_nome: string; contacto_email: string; contacto_telefone: string;
   tipo_servico: string; n_pax: string; data_evento: string; local: string; descricao: string; texto_original: string;
-  responsavel_id: string; motivo_perda: string;
+  responsavel_id: string; motivo_perda: string; valor_estimado: string;
 };
 const VAZIO: Form = {
   estado: "Nova", origem: "Email", cliente_nome: "", contacto_nome: "", contacto_email: "", contacto_telefone: "",
-  tipo_servico: "", n_pax: "", data_evento: "", local: "", descricao: "", texto_original: "", responsavel_id: "", motivo_perda: "",
+  tipo_servico: "", n_pax: "", data_evento: "", local: "", descricao: "", texto_original: "", responsavel_id: "", motivo_perda: "", valor_estimado: "",
 };
 
 export default function LeadForm({ leadId }: { leadId?: number }) {
@@ -31,6 +35,10 @@ export default function LeadForm({ leadId }: { leadId?: number }) {
   const [utilizadores, setUtilizadores] = useState<{ id: number; nome: string }[]>([]);
   const [meuId, setMeuId] = useState<number | null>(null);
   const [pipelineId, setPipelineId] = useState<number | null>(null);
+  const [clientes, setClientes] = useState<{ id: number; nome: string }[]>([]);
+  const [pessoas, setPessoas] = useState<{ id: number; nome: string; email: string | null; telefone: string | null }[]>([]);
+  const [contactoId, setContactoId] = useState<number | null>(null);
+  const [probs, setProbs] = useState<Record<string, number>>(FUNIL_POR_OMISSAO.lead);
 
   useEffect(() => {
     async function carregar() {
@@ -42,6 +50,14 @@ export default function LeadForm({ leadId }: { leadId?: number }) {
         supabase.from("utilizadores").select("id, nome").order("nome"),
       ]);
       setUtilizadores((utils as any[]) ?? []);
+      lerFunil().then((fu) => setProbs(fu.lead));
+      const cl: { id: number; nome: string }[] = [];
+      for (let pg = 0; ; pg++) {
+        const { data: d } = await supabase.from("clientes").select("id, nome").order("nome").range(pg * 1000, pg * 1000 + 999);
+        cl.push(...((d as any[]) ?? []));
+        if (!d || d.length < 1000) break;
+      }
+      setClientes(cl);
       const meu = (eu as any)?.id ?? null;
       setMeuId(meu);
       if (edicao) {
@@ -54,15 +70,29 @@ export default function LeadForm({ leadId }: { leadId?: number }) {
           contacto_email: l.contacto_email ?? "", contacto_telefone: l.contacto_telefone ?? "", tipo_servico: l.tipo_servico ?? "",
           n_pax: l.n_pax != null ? String(l.n_pax) : "", data_evento: l.data_evento ?? "", local: l.local ?? "", descricao: l.descricao ?? "",
           texto_original: l.texto_original ?? "", responsavel_id: l.responsavel_id ? String(l.responsavel_id) : "", motivo_perda: l.motivo_perda ?? "",
+          valor_estimado: l.valor_estimado != null ? String(l.valor_estimado) : "",
         });
+        setContactoId(l.contacto_id ?? null);
       } else {
-        setForm({ ...VAZIO, responsavel_id: meu ? String(meu) : "" });
+        const cid = Number(new URLSearchParams(window.location.search).get("cliente"));
+        const empresa = cid ? cl.find((c) => c.id === cid) : null;
+        setForm({ ...VAZIO, responsavel_id: meu ? String(meu) : "", cliente_nome: empresa?.nome ?? "" });
       }
       setCarregado(true);
     }
     carregar();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leadId]);
+
+  const clienteId = useMemo(() => {
+    const n = normalizar(form.cliente_nome);
+    return n ? clientes.find((c) => normalizar(c.nome) === n)?.id ?? null : null;
+  }, [form.cliente_nome, clientes]);
+  useEffect(() => {
+    if (!supabase || !clienteId) { setPessoas([]); return; }
+    supabase.from("contactos").select("id, nome, email, telefone").eq("cliente_id", clienteId).eq("ativo", true).order("nome")
+      .then(({ data }) => setPessoas((data as any[]) ?? []));
+  }, [clienteId]);
 
   const set = (k: keyof Form, v: string) => { setForm((f) => ({ ...f, [k]: v })); setErro(""); };
 
@@ -114,9 +144,11 @@ export default function LeadForm({ leadId }: { leadId?: number }) {
       contacto_email: n(form.contacto_email), contacto_telefone: n(form.contacto_telefone), tipo_servico: n(form.tipo_servico),
       n_pax: form.n_pax.trim() === "" ? null : Number(form.n_pax.replace(",", ".")), data_evento: n(form.data_evento),
       local: n(form.local), descricao: n(form.descricao), texto_original: n(form.texto_original),
+      cliente_id: clienteId, contacto_id: contactoId, valor_estimado: form.valor_estimado.trim() === "" ? null : Number(form.valor_estimado.replace(",", ".")),
       responsavel_id: form.responsavel_id ? Number(form.responsavel_id) : null, motivo_perda: form.estado === "Perdida" ? n(form.motivo_perda) : null,
       atualizado_em: new Date().toISOString(),
     };
+    if (dados.valor_estimado !== null && isNaN(dados.valor_estimado)) { setErro("O valor estimado tem de ser um número."); setAGuardar(false); return; }
     if (dados.n_pax !== null && isNaN(dados.n_pax)) { setErro("N Pax tem de ser um número."); setAGuardar(false); return; }
     const r = edicao
       ? await supabase.from("leads").update(dados).eq("id", leadId)
@@ -171,9 +203,28 @@ export default function LeadForm({ leadId }: { leadId?: number }) {
                 {ORIGENS_LEAD.map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </div>
-            <div><label className={label}>Cliente (empresa ou pessoa)</label><input className={input} value={form.cliente_nome} onChange={(e) => set("cliente_nome", e.target.value)} /></div>
+            <div>
+              <label className={label}>Cliente (empresa ou pessoa)</label>
+              <Combobox value={form.cliente_nome} onChange={(v) => set("cliente_nome", v)} opcoes={clientes.map((c) => c.nome)} permitirNovo />
+              <p className="mt-1 text-[11px] text-[#6B6B6B]">{clienteId ? <>Ligada à <a className="underline" href={`/contactos/${clienteId}`}>empresa existente</a>.</> : form.cliente_nome.trim() ? "Empresa nova: cria-se em Contactos quando converteres em evento." : ""}</p>
+            </div>
+            {pessoas.length > 0 && (
+              <div>
+                <label className={label}>Pessoa da empresa</label>
+                <select className={input} value={contactoId ?? ""} onChange={(e) => {
+                  const p = pessoas.find((x) => x.id === Number(e.target.value));
+                  setContactoId(p ? p.id : null);
+                  if (p) setForm((f) => ({ ...f, contacto_nome: p.nome, contacto_email: p.email ?? f.contacto_email, contacto_telefone: p.telefone ?? f.contacto_telefone }));
+                }}>
+                  <option value="">Outra pessoa</option>
+                  {pessoas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+                </select>
+              </div>
+            )}
             <div><label className={label}>Contacto</label><input className={input} value={form.contacto_nome} onChange={(e) => set("contacto_nome", e.target.value)} /></div>
             <div><label className={label}>Email</label><input type="email" className={input} value={form.contacto_email} onChange={(e) => set("contacto_email", e.target.value)} /></div>
+            <div><label className={label}>Valor estimado (€)</label><input inputMode="decimal" className={input} value={form.valor_estimado} onChange={(e) => set("valor_estimado", e.target.value)} />
+              {form.valor_estimado.trim() && !isNaN(Number(form.valor_estimado.replace(",", "."))) && probs[form.estado] != null && <p className="mt-1 text-[11px] text-[#6B6B6B]">Ponderado ({Math.round(probs[form.estado] * 100)}%): {eur(Number(form.valor_estimado.replace(",", ".")) * probs[form.estado])}</p>}</div>
             <div><label className={label}>Telemóvel</label><input className={input} value={form.contacto_telefone} onChange={(e) => set("contacto_telefone", e.target.value)} /></div>
             <div><label className={label}>Tipo de serviço</label><input className={input} value={form.tipo_servico} onChange={(e) => set("tipo_servico", e.target.value)} /></div>
             <div><label className={label}>N Pax</label><input inputMode="decimal" className={input} value={form.n_pax} onChange={(e) => set("n_pax", e.target.value)} /></div>
@@ -202,6 +253,13 @@ export default function LeadForm({ leadId }: { leadId?: number }) {
           <a href="/leads" className="rounded-lg border border-[#E4E4E0] text-sm font-medium px-5 h-10 flex items-center hover:border-brand-400">Cancelar</a>
         </div>
       </form>
+
+      {edicao && (
+        <div className="mt-6 space-y-6">
+          <Interacoes leadId={leadId} clienteId={clienteId} contactos={pessoas.map((p) => ({ id: p.id, nome: p.nome }))} />
+          <TarefasLigadas leadId={leadId} />
+        </div>
+      )}
     </main>
   );
 }

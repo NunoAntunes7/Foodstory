@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import BackOfficeInventario from "@/components/BackOfficeInventario";
 import BackOfficeUtilizadores from "@/components/BackOfficeUtilizadores";
+import BackOfficeFunil from "@/components/BackOfficeFunil";
 
 type Opcao = { id: number; nome: string; ativo: boolean };
 
@@ -148,7 +149,7 @@ export default function BackOfficePage() {
             key={l.chave}
             onClick={() => setSel(l.chave)}
             className={`h-9 rounded-lg border px-3 text-sm ${
-              sel !== "__inventario" && sel !== "__utilizadores" && l.chave === lista.chave ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E4E4E0] bg-white text-[#6B6B6B]"
+              sel !== "__inventario" && sel !== "__utilizadores" && sel !== "__funil" && l.chave === lista.chave ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E4E4E0] bg-white text-[#6B6B6B]"
             }`}
           >
             {l.titulo}
@@ -163,6 +164,14 @@ export default function BackOfficePage() {
           Inventário
         </button>
         <button
+          onClick={() => setSel("__funil")}
+          className={`h-9 rounded-lg border px-3 text-sm ${
+            sel === "__funil" ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E4E4E0] bg-white text-[#6B6B6B]"
+          }`}
+        >
+          Funil (probabilidades)
+        </button>
+        <button
           onClick={() => setSel("__utilizadores")}
           className={`h-9 rounded-lg border px-3 text-sm ${
             sel === "__utilizadores" ? "border-brand-400 bg-brand-50 text-brand-600" : "border-[#E4E4E0] bg-white text-[#6B6B6B]"
@@ -172,7 +181,9 @@ export default function BackOfficePage() {
         </button>
       </div>
 
-      {sel === "__utilizadores" ? (
+      {sel === "__funil" ? (
+        <BackOfficeFunil />
+      ) : sel === "__utilizadores" ? (
         <BackOfficeUtilizadores />
       ) : sel === "__inventario" ? (
         <BackOfficeInventario />
