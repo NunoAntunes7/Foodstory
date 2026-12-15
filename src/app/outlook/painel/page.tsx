@@ -88,7 +88,10 @@ export default function PainelOutlook() {
     emailIdRef.current = id;
     setAssunto(String(item.subject ?? "")); setRemetente(deNome ? `${deNome} <${deEmail}>` : deEmail); setTexto(corpo); setEmailId(id);
     const externo = deEmail && !INTERNO.test(deEmail);
-    setC({ ...VAZIO, contacto_nome: externo ? deNome : "", contacto_email: externo ? deEmail : "" });
+    // Só pré-preenche o nome se parecer um nome de pessoa; caixas gerais (geral, info…) ficam para a IA ler da assinatura.
+    const pareceNome = /\s/.test(deNome.trim()) && !/@/.test(deNome) && !/^(geral|info|reservas|comercial|eventos|admin|suporte)\b/i.test(deNome.trim());
+    const nomeNorm = deNome.includes(",") ? deNome.split(",").reverse().map((x) => x.trim()).join(" ") : deNome;
+    setC({ ...VAZIO, contacto_nome: externo && pareceNome ? nomeNorm : "", contacto_email: externo ? deEmail : "" });
     if (supabase && id) {
       const { data } = await supabase.from("leads").select("id").eq("email_id", id).maybeSingle();
       if (data && emailIdRef.current === id) setExistente((data as any).id);

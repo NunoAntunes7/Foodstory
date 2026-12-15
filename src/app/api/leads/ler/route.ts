@@ -8,10 +8,10 @@ export const maxDuration = 60;
 const ESQUEMA = {
   type: "object",
   properties: {
-    cliente_nome: { type: "string", description: "Empresa ou pessoa que faz o pedido (não a Foodstory)" },
-    contacto_nome: { type: "string", description: "Pessoa de contacto" },
+    cliente_nome: { type: "string", description: "Empresa de quem faz o pedido (da assinatura, do domínio do email ou do texto), nunca a Foodstory; se for um particular, o nome da pessoa" },
+    contacto_nome: { type: "string", description: "Nome completo de quem escreve o pedido, tal como aparece na assinatura ou no remetente (Nome Apelido)" },
     contacto_email: { type: "string" },
-    contacto_telefone: { type: "string" },
+    contacto_telefone: { type: "string", description: "Telefone ou telemóvel de quem escreve, muitas vezes na assinatura" },
     tipo_servico: { type: "string", description: "Ex.: cocktail, jantar, almoço, coffee break, casamento, catering" },
     n_pax: { type: "number", description: "Nº de convidados; se houver intervalo, o valor mais alto" },
     data_evento: { type: "string", description: "AAAA-MM-DD, só se a data estiver clara" },
@@ -27,7 +27,10 @@ function instrucoes(hoje: string) {
 Extrai os dados e responde SEMPRE chamando a ferramenta registar_lead (nunca respondas só com texto).
 Regras:
 - Hoje é ${hoje}. Datas relativas (ex.: "dia 12 de agosto") passam a AAAA-MM-DD, assumindo o próximo ano em que essa data ainda não passou.
-- O cliente é quem pede, nunca a Foodstory nem os seus funcionários (domínio food-story.pt).
+- O cliente é quem pede, nunca a Foodstory nem os seus funcionários (domínio food-story.pt). Se o email foi reencaminhado por alguém da Foodstory, o cliente é o autor da mensagem original.
+- O NOME de quem escreve procura-se por esta ordem: (1) a assinatura no fim da mensagem (depois de "Cumprimentos", "Obrigado", "Melhores cumprimentos", "Best regards"…), (2) o nome do remetente no cabeçalho, (3) uma apresentação no texto ("O meu nome é…", "Daqui fala…"). Se o remetente aparecer como "Apelido, Nome", escreve "Nome Apelido". Nunca deixes o nome vazio se houver um na assinatura.
+- A assinatura costuma ter também o cargo, a empresa e o telefone: usa-os para cliente_nome e contacto_telefone. O cargo pode ir na descrição.
+- O remetente do cabeçalho pode ser uma caixa geral (ex.: "geral", "info", "reservas"); nesse caso o nome da pessoa está na assinatura.
 - Não inventes valores. Se um campo não aparecer, omite-o.
 - Se houver dúvida (ex.: data ambígua, vários contactos), regista-a em "avisos".
 - Responde em português de Portugal.`;
